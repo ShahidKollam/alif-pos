@@ -52,6 +52,7 @@ export default function Billing({ showToast }) {
   const custListRef = useRef(null);
   const productInputRefs = useRef({});
   const qtyInputRefs = useRef({});
+  const rateInputRefs = useRef({});
   const verifyRefs = useRef({});
   const wrRef = useRef(null);
   const customerInputRef = useRef(null);
@@ -134,6 +135,11 @@ export default function Billing({ showToast }) {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'w') {
         e.preventDefault();
         closeTab(activeIdRef.current);
+      }
+      if (e.altKey && e.key.toLowerCase() === 'v') {
+        e.preventDefault();
+        const first = tab?.items?.find((item) => item.productId);
+        first && verifyRefs.current[first.rowKey]?.focus();
       }
     };
     window.addEventListener('keydown', key, true);
@@ -584,6 +590,12 @@ export default function Billing({ showToast }) {
     else if (e.key === 'ArrowUp') { e.preventDefault(); focusRowProduct(Math.max(idx - 1, 0)); }
   }
   function onQtyKey(e, row, idx) {
+    if (e.key === 'Tab' && !e.shiftKey && row.productId) {
+      e.preventDefault();
+      rateInputRefs.current[row.rowKey]?.focus();
+      rateInputRefs.current[row.rowKey]?.select?.();
+      return;
+    }
     if (e.key === 'Enter') {
       e.preventDefault();
       const items = tab.items; let next = items[idx + 1];
@@ -854,6 +866,7 @@ export default function Billing({ showToast }) {
                         {row.productId ? (
                           <div className="flex flex-col items-end gap-0.5 py-0.5">
                             <input
+                              ref={(el) => { if (el) rateInputRefs.current[row.rowKey] = el; }}
                               type="number"
                               min="0"
                               step="0.01"
