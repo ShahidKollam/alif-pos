@@ -1,13 +1,11 @@
-import { formatINR } from '../../../utils/money';
-
 /**
  * Shared WhatsApp + thermal print layout — modelled on the shop ESTIMATE slip.
  *
  * Layout (same for WhatsApp text and paper print):
- *   ESTIMATE / BILL header
+ *   ESTIMATE header
  *   Estimate No, Date \\ Time, Customer Name, Cust Mobile No
  *   ******** separator
- *   Product lines: #  Name  Rate  Qty  Amount
+ *   Product lines: #  Name / Rate x Qty = Amount
  *   -------- separator
  *   Total / Less : Discount / Add : Rounded Off / Bill Amount
  *   -------- separator
@@ -130,8 +128,8 @@ function calcAndAccountLines(ctx) {
     lines.push(`Less : Discount${discNote}`);
     lines.push(`                     ${fmtNum(discountVal)}`);
   }
-  lines.push(`Total              ${fmtNum(subtotal - discountVal)}`);
   const beforeRound = Math.round((subtotal - discountVal) * 100) / 100;
+  lines.push(`Total              ${fmtNum(beforeRound)}`);
   const roundOff = Math.round((billAmount - beforeRound) * 100) / 100;
   lines.push(`Add  : Rounded Off(${roundOff >= 0 ? '+' : '-'})`);
   lines.push(`                     ${fmtNum(Math.abs(roundOff))}`);
@@ -224,9 +222,9 @@ export function printBillHtml(ctx) {
 
   const esc = (s) =>
     String(s ?? '')
-      .replace(/&/g, '&')
-      .replace(/</g, '<')
-      .replace(/>/g, '>');
+      .split('&').join('&' + 'amp;')
+      .split('<').join('&' + 'lt;')
+      .split('>').join('&' + 'gt;');
 
   const productBlock = filledItems.length
     ? filledItems
@@ -313,7 +311,7 @@ export function printBillHtml(ctx) {
   <div class="row"><span class="lab">Total</span><span class="val">${esc(fmtNum(subtotal))}</span></div>
   <div class="row"><span class="lab">Less : Discount${esc(discNote)}</span><span class="val">${esc(fmtNum(discountVal))}</span></div>
   <div class="row"><span class="lab">Total</span><span class="val">${esc(fmtNum(beforeRound))}</span></div>
-  <div class="row"><span class="lab">Add  : Rounded Off(${roundOff >= 0 ? '+' : '-'})</span><span class="val">${esc(fmtNum(Math.abs(roundOff))}</span></div>
+  <div class="row"><span class="lab">Add  : Rounded Off(${roundOff >= 0 ? '+' : '-'})</span><span class="val">${esc(fmtNum(Math.abs(roundOff)))}</span></div>
 
   <div class="sep">${esc(lineSep('-'))}</div>
 
