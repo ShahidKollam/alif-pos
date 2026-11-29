@@ -3,7 +3,6 @@ import { Trash2, Plus, X, UserPlus, RotateCcw } from 'lucide-react';
 import { api } from '../../utils/api';
 import { formatINR, roundMoney } from '../../utils/money';
 import { saveBillingSession } from '../../utils/billingPersist';
-import PersonalPricePrompt from '../../components/PersonalPricePrompt';
 import BillSummaryPanel from '../../components/BillSummaryPanel';
 import {
   emptyRow,
@@ -44,8 +43,6 @@ export default function Billing({ showToast }) {
   const [addCustSaving, setAddCustSaving] = useState(false);
   const [custHighlight, setCustHighlight] = useState(0);
   const [ppMap, setPpMap] = useState({});
-  const [ppPrompt, setPpPrompt] = useState(null); // { rowKey, productId, productName, price, hasExisting, listRate, nextIdx }
-  const [ppBusy, setPpBusy] = useState(false);
   const [returnOpen, setReturnOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const suggestionsRef = useRef([]);
@@ -620,104 +617,16 @@ export default function Billing({ showToast }) {
     requestAnimationFrame(() => { productInputRefs.current[next.rowKey]?.focus(); });
   }
 
-  function maybeOfferPersonalPrice(row, idx) {
-    if (!tab?.customerId || !row?.productId) {
-      advanceFromRateRow(idx);
-      return;
-    }
-    const price = rateOf(row);
-    if (price < 0 || Number.isNaN(price)) {
-      advanceFromRateRow(idx);
-      return;
-    }
-    const listRate = tab.billMode === 'retail' ? Number(row.retailPrice) || 0 : Number(row.wholesalePrice) || 0;
-    const differs = Math.abs(Number(price) - Number(listRate)) > 0.0005;
-    const hasExisting = !!row.hasPersonalPrice || (ppMap[row.productId] != null || ppMap[String(row.productId)] != null);
-    // Only prompt when rate differs from list, or an existing personal price is in play
-    if (!differs && !hasExisting) {
-      advanceFromRateRow(idx);
-      return;
-    }
-    setPpPrompt({
-      rowKey: row.rowKey,
-      productId: row.productId,
-      productName: row.productName || '',
-      price: Number(price),
-      hasExisting: !!hasExisting,
-      listRate,
-      nextIdx: idx
-    });
-  }
-
   function onRateKey(e, row, idx) {
+    // Personal price add/update is managed on Customers (not on billing).
+    // Yellow PP rate still applies from map; Enter/Tab only advances the row.
     if (e.key === 'Enter' || e.key === 'Tab') {
       e.preventDefault();
-      maybeOfferPersonalPrice(row, idx);
-    }
-  }
-
-  async function confirmPersonalPriceAdd() {
-    if (!ppPrompt || !tab?.customerId) return;
-    setPpBusy(true);
-    try {
-      await api.personalPrices.upsert({
-        customerId: tab.customerId,
-        productId: ppPrompt.productId,
-        price: ppPrompt.price
-      });
-      setPpMap((prev) => ({ ...prev, [ppPrompt.productId]: ppPrompt.price, [String(ppPrompt.productId)]: ppPrompt.price }));
-      updateRow(ppPrompt.rowKey, {
-        rateOverride: String(ppPrompt.price),
-        hasPersonalPrice: true
-      });
-      showToast('Personal price saved', 'success');
-      const idx = ppPrompt.nextIdx;
-      setPpPrompt(null);
       advanceFromRateRow(idx);
-    } catch (err) {
-      showToast(err.message || 'Could not save personal price', 'error');
-    } finally {
-      setPpBusy(false);
     }
   }
 
-  async function confirmPersonalPriceRemove() {
-    if (!ppPrompt || !tab?.customerId) return;
-    setPpBusy(true);
-    try {
-      const existing = await api.personalPrices.get(tab.customerId, ppPrompt.productId);
-      if (existing?.id) {
-        await api.personalPrices.delete(existing.id);
-      }
-      setPpMap((prev) => {
-        const next = { ...prev };
-        delete next[ppPrompt.productId];
-        delete next[String(ppPrompt.productId)];
-        return next;
-      });
-      const listRate = ppPrompt.listRate;
-      updateRow(ppPrompt.rowKey, {
-        rateOverride: '',
-        hasPersonalPrice: false
-      });
-      showToast('Personal price removed', 'success');
-      const idx = ppPrompt.nextIdx;
-      setPpPrompt(null);
-      advanceFromRateRow(idx);
-    } catch (err) {
-      showToast(err.message || 'Could not remove personal price', 'error');
-    } finally {
-      setPpBusy(false);
-    }
-  }
-
-  function cancelPersonalPricePrompt() {
-    if (ppBusy) return;
-    const idx = ppPrompt?.nextIdx ?? 0;
-    setPpPrompt(null);
-    advanceFromRateRow(idx);
-  }
-  function onVerifyKey(e, row, idx) {
+    function onVerifyKey(e, row, idx) {
     if (e.key === 'ArrowDown') { e.preventDefault(); for (let i = idx + 1; i < tab.items.length; i++) if (tab.items[i].productId) { verifyRefs.current[tab.items[i].rowKey]?.focus(); return; } }
     else if (e.key === 'ArrowUp') { e.preventDefault(); for (let i = idx - 1; i >= 0; i--) if (tab.items[i].productId) { verifyRefs.current[tab.items[i].rowKey]?.focus(); return; } }
     else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (row.productId) updateRow(row.rowKey, { verified: !row.verified }); }
@@ -958,18 +867,6 @@ export default function Billing({ showToast }) {
         }}
       />
 
-      <PersonalPricePrompt
-        open={!!ppPrompt}
-        customerName={tab.customerName}
-        productName={ppPrompt?.productName}
-        price={ppPrompt?.price ?? 0}
-        hasExisting={!!ppPrompt?.hasExisting}
-        listRate={ppPrompt?.listRate}
-        busy={ppBusy}
-        onAdd={confirmPersonalPriceAdd}
-        onRemove={confirmPersonalPriceRemove}
-        onCancel={cancelPersonalPricePrompt}
-      />
 
       <AddCustomerModal
         open={addCustOpen}
