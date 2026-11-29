@@ -1,4 +1,4 @@
-import { Save, MessageCircle, Printer } from 'lucide-react';
+import { Save, MessageCircle, Printer, Eye } from 'lucide-react';
 import { formatINR } from '../utils/money';
 
 const PAY_METHODS = [
@@ -30,7 +30,8 @@ export default function BillSummaryPanel({
   onUpdateTab,
   onSave,
   onWhatsApp,
-  onPrint
+  onPrint,
+  onPreview
 }) {
   if (!tab) return null;
 
@@ -274,6 +275,15 @@ export default function BillSummaryPanel({
           disabled={saving || !hasItems}
         >
           <Save size={15} /> {tab.savedInvoiceId ? 'Update Bill' : 'Save Bill'}
+        </button>
+        <button
+          type="button"
+          className="btn btn-ghost w-full"
+          onClick={onPreview}
+          disabled={!hasItems}
+          title="Preview bill before print or WhatsApp"
+        >
+          <Eye size={15} /> Preview Bill
         </button>
         <button
           type="button"
