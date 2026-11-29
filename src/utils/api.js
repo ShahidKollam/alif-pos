@@ -66,6 +66,8 @@ export const api = {
     info: () => a() ? a().app.info() : Promise.resolve({ name: 'Alif POS', version: 'dev' })
   },
   openExternal: (url) => a() && a().openExternal ? a().openExternal(url) : Promise.resolve(window.open(url, '_blank')),
+  /** Silent print HTML to Windows default printer (no dialog). Electron only. */
+  printHtml: (html) => (a() && a().printHtml ? a().printHtml(html) : Promise.resolve({ ok: false, error: 'not-electron' })),
   get isElectron() {
     return !!getAlif();
   }

@@ -1,4 +1,4 @@
-import { ipcMain, shell } from 'electron';
+import { ipcMain, shell, BrowserWindow } from 'electron';
 
 /**
  * Prefer the native WhatsApp Desktop app over the browser.
@@ -39,6 +39,76 @@ function toWhatsAppAppUrl(url) {
   return null;
 }
 
+/**
+ * Silent print HTML to the Windows default printer (same one Busy uses if it is default).
+ * No print dialog — matches Busy-style direct print on button press.
+ */
+function printHtmlSilent(html) {
+  return new Promise((resolve) => {
+    const win = new BrowserWindow({
+      show: false,
+      width: 400,
+      height: 600,
+      webPreferences: {
+        sandbox: true,
+        contextIsolation: true,
+        nodeIntegration: false,
+      },
+    });
+
+    const cleanup = () => {
+      try {
+        if (!win.isDestroyed()) win.close();
+      } catch (_) {}
+    };
+
+    const failTimer = setTimeout(() => {
+      cleanup();
+      resolve({ ok: false, error: 'Print timed out' });
+    }, 30000);
+
+    win.webContents.on('did-finish-load', () => {
+      // Slight delay so layout/fonts settle before sending to printer
+      setTimeout(() => {
+        try {
+          win.webContents.print(
+            {
+              silent: true,
+              printBackground: false,
+              margins: { marginType: 'none' },
+              // empty deviceName = Windows default printer (Busy's printer if set as default)
+            },
+            (success, failureReason) => {
+              clearTimeout(failTimer);
+              cleanup();
+              if (success) resolve({ ok: true });
+              else resolve({ ok: false, error: failureReason || 'Print failed' });
+            }
+          );
+        } catch (err) {
+          clearTimeout(failTimer);
+          cleanup();
+          resolve({ ok: false, error: err?.message || 'Print failed' });
+        }
+      }, 200);
+    });
+
+    win.webContents.on('did-fail-load', () => {
+      clearTimeout(failTimer);
+      cleanup();
+      resolve({ ok: false, error: 'Could not load bill for printing' });
+    });
+
+    const dataUrl =
+      'data:text/html;charset=utf-8,' + encodeURIComponent(String(html || ''));
+    win.loadURL(dataUrl).catch((err) => {
+      clearTimeout(failTimer);
+      cleanup();
+      resolve({ ok: false, error: err?.message || 'Could not load bill for printing' });
+    });
+  });
+}
+
 export function registerShellIpc() {
   ipcMain.handle('shell:openExternal', async (_e, url) => {
     if (!url) return false;
@@ -68,5 +138,10 @@ export function registerShellIpc() {
 
     await shell.openExternal(raw);
     return true;
+  });
+
+  ipcMain.handle('shell:printHtml', async (_e, html) => {
+    if (!html) return { ok: false, error: 'Nothing to print' };
+    return printHtmlSilent(html);
   });
 }
