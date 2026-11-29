@@ -4,6 +4,7 @@ import { buildWhatsAppText } from '../utils/billPrintTemplate';
 /**
  * On-screen bill preview (does not print or save).
  * Same structure as print / WhatsApp — items on one line.
+ * Text is pure black (#000) for strong visibility.
  */
 export default function BillPreviewModal({ open, ctx, onClose, onPrint, onWhatsApp }) {
   if (!open || !ctx) return null;
@@ -17,13 +18,16 @@ export default function BillPreviewModal({ open, ctx, onClose, onPrint, onWhatsA
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200 shrink-0">
-          <h2 className="text-sm font-bold text-slate-900">Bill preview</h2>
-          <button type="button" className="p-1.5 rounded-md hover:bg-slate-100 text-slate-500" onClick={onClose} title="Close">
+          <h2 className="text-sm font-bold text-black">Bill preview</h2>
+          <button type="button" className="p-1.5 rounded-md hover:bg-slate-100 text-black" onClick={onClose} title="Close">
             <X size={16} />
           </button>
         </div>
-        <div className="flex-1 overflow-auto p-4">
-          <pre className="font-mono text-[12px] leading-relaxed text-slate-900 whitespace-pre-wrap break-words m-0">
+        <div className="flex-1 overflow-auto p-4 bg-white">
+          <pre
+            className="font-mono text-[12px] leading-relaxed whitespace-pre-wrap break-words m-0"
+            style={{ color: '#000000' }}
+          >
             {text}
           </pre>
         </div>
