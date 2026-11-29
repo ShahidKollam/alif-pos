@@ -1,3 +1,5 @@
+import { api } from '../../../utils/api';
+
 /**
  * Shared WhatsApp + thermal print layout — modelled on the shop ESTIMATE slip.
  *
@@ -188,9 +190,10 @@ export function buildWhatsAppText(ctx) {
 }
 
 /**
- * Thermal / paper print — monospace slip layout matching the sample ESTIMATE.
+ * Build thermal ESTIMATE HTML (same layout as WhatsApp text).
+ * @returns {{ ok: true, html: string } | { ok: false, error: string }}
  */
-export function printBillHtml(ctx) {
+export function buildPrintHtml(ctx) {
   const {
     tab,
     filledItems,
@@ -336,9 +339,37 @@ export function printBillHtml(ctx) {
   ${tab.notes ? `<div class="notes">${esc(tab.notes)}</div>` : ''}
 </body></html>`;
 
+  return { ok: true, html };
+}
+
+/**
+ * Print bill: silent to Windows default printer in Electron (Busy-style, no dialog).
+ * Falls back to system print dialog only outside Electron.
+ */
+export async function printBillHtml(ctx, printFn) {
+  const built = buildPrintHtml(ctx);
+  if (!built.ok) return built;
+
+  const doPrint = typeof printFn === 'function' ? printFn : (html) => api.printHtml(html);
+
+  // Electron: silent print to default printer — no modal
+  try {
+    const res = await doPrint(built.html);
+    if (res && res.ok) return { ok: true, silent: true };
+    if (res && res.error && res.error !== 'not-electron') {
+      return { ok: false, error: res.error || 'Print failed' };
+    }
+  } catch (err) {
+    // continue to dialog fallback when not Electron
+    if (err && String(err.message || '').includes('Electron')) {
+      return { ok: false, error: err.message };
+    }
+  }
+
+  // Browser / fallback: system print dialog
   const w = window.open('', '_blank');
   if (w) {
-    w.document.write(html);
+    w.document.write(built.html);
     w.document.close();
     w.focus();
     setTimeout(() => {
@@ -346,6 +377,7 @@ export function printBillHtml(ctx) {
         w.print();
       } catch (_) {}
     }, 250);
+    return { ok: true, silent: false };
   }
-  return { ok: true };
+  return { ok: false, error: 'Could not open print window' };
 }
