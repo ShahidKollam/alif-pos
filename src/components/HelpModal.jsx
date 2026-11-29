@@ -31,6 +31,7 @@ const billingShortcuts = [
   { key: 'Ctrl+P', desc: 'Print Bill' },
   { key: 'Alt+W', desc: 'WhatsApp Bill' },
   { key: '/', desc: 'Focus return search (Return modal)' }
+  ,{ key: 'Alt+V', desc: 'Focus first verification tick (Billing)' }
 ];
 
 function ShortcutList({ title, shortcuts }) {

@@ -21,6 +21,7 @@ import useBillCalculations from './hooks/useBillCalculations';
 import BillingTabs from './components/BillingTabs';
 import AddCustomerModal from './components/AddCustomerModal';
 import ReturnModal from './components/ReturnModal';
+import { buildWhatsAppText as buildBillText, printBillHtml } from './utils/billPrintTemplate';
 
 export default function Billing({ showToast }) {
   const initial = useRef(null);
@@ -51,6 +52,7 @@ export default function Billing({ showToast }) {
   const custListRef = useRef(null);
   const productInputRefs = useRef({});
   const qtyInputRefs = useRef({});
+  const rateInputRefs = useRef({});
   const verifyRefs = useRef({});
   const wrRef = useRef(null);
   const customerInputRef = useRef(null);
@@ -133,6 +135,11 @@ export default function Billing({ showToast }) {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'w') {
         e.preventDefault();
         closeTab(activeIdRef.current);
+      }
+      if (e.altKey && e.key.toLowerCase() === 'v') {
+        e.preventDefault();
+        const first = tab?.items?.find((item) => item.productId);
+        first && verifyRefs.current[first.rowKey]?.focus();
       }
     };
     window.addEventListener('keydown', key, true);
@@ -474,36 +481,27 @@ export default function Billing({ showToast }) {
     finally { setSaving(false); }
   }
 
+  function billPrintCtx() {
+    return {
+      tab,
+      filledItems,
+      subtotal,
+      discountType,
+      discountVal,
+      billAmount,
+      oldBalance,
+      totalAmount,
+      paidAmount,
+      balanceAmount,
+      appliedAdvance,
+      excess,
+      rateOf,
+      itemAmount,
+    };
+  }
+
   function buildWhatsAppText() {
-    const lines = [];
-    lines.push(`*Bill ${tab.invoiceNo || ''}*`);
-    lines.push(`Date: ${new Date().toLocaleDateString('en-GB')}`);
-    lines.push(`Mode: ${tab.billMode === 'retail' ? 'Retail' : 'Wholesale'}`);
-    if (tab.customerName) lines.push(`Customer: ${tab.customerName}`);
-    lines.push('');
-    filledItems.forEach((it, idx) => {
-      lines.push(`${idx + 1}. ${it.verified ? '✓' : '○'} ${it.productName} × ${it.quantity} @ ${formatINR(rateOf(it))} = ${formatINR(itemAmount(it))}`);
-    });
-    lines.push('');
-    lines.push(`Subtotal: ${formatINR(subtotal)}`);
-    if (discountVal > 0) {
-      const discNote = discountType === 'percent' ? ` (${Number(tab.discount) || 0}%)` : '';
-      lines.push(`Discount${discNote}: ${formatINR(discountVal)}`);
-    }
-    lines.push(`Bill Amount: ${formatINR(billAmount)}`);
-    if (oldBalance > 0) lines.push(`Old Balance: ${formatINR(oldBalance)}`);
-    lines.push(`*Total Amount: ${formatINR(totalAmount)}*`);
-    const pm = tab.payMethod || 'cash';
-    if (pm === 'both') {
-      lines.push(`Paid Amount: Cash ${formatINR(Number(tab.cashAmount) || 0)} + UPI ${formatINR(Number(tab.upiAmount) || 0)}`);
-    } else if (pm === 'upi') {
-      lines.push(`Paid Amount (UPI): ${formatINR(paidAmount)}`);
-    } else {
-      lines.push(`Paid Amount (Cash): ${formatINR(paidAmount)}`);
-    }
-    lines.push(`Balance Amount: ${formatINR(balanceAmount)}`);
-    if (tab.notes) { lines.push(''); lines.push(tab.notes); }
-    return lines.join('\n');
+    return buildBillText(billPrintCtx());
   }
 
   function normalizeWhatsAppPhone(raw) {
@@ -516,13 +514,8 @@ export default function Billing({ showToast }) {
 
   function printBill() {
     if (!tab?.savedInvoiceId) { showToast('Save the bill first, then print', 'error'); return; }
-    const body = buildWhatsAppText().replace(/\*/g, '');
-    const w = window.open('', '_blank');
-    if (w) {
-      w.document.write(`<pre style="font:14px/1.4 system-ui;padding:24px;color:#0a0a0a">${body.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>`);
-      w.document.close();
-      w.print();
-    }
+    const res = printBillHtml(billPrintCtx());
+    if (res && res.ok === false) showToast(res.error || 'Print failed', 'error');
   }
 
   async function shareWhatsApp() {
@@ -597,6 +590,12 @@ export default function Billing({ showToast }) {
     else if (e.key === 'ArrowUp') { e.preventDefault(); focusRowProduct(Math.max(idx - 1, 0)); }
   }
   function onQtyKey(e, row, idx) {
+    if (e.key === 'Tab' && !e.shiftKey && row.productId) {
+      e.preventDefault();
+      rateInputRefs.current[row.rowKey]?.focus();
+      rateInputRefs.current[row.rowKey]?.select?.();
+      return;
+    }
     if (e.key === 'Enter') {
       e.preventDefault();
       const items = tab.items; let next = items[idx + 1];
@@ -739,7 +738,7 @@ export default function Billing({ showToast }) {
   const invoiceDate = new Date().toLocaleDateString('en-GB');
 
   return (
-    <div className="flex flex-col h-full bg-[#eef2f7] min-h-0">
+    <div className="billing-page flex flex-col h-full bg-[#eef2f7] min-h-0">
       <BillingTabs tabs={tabs} activeId={activeId} onSelect={setActiveId} onClose={closeTab} onAdd={addTab} />
       <div className="flex-1 min-h-0 flex overflow-hidden">
         <div className="flex-1 min-w-0 flex flex-col min-h-0 px-3 py-2">
@@ -867,6 +866,7 @@ export default function Billing({ showToast }) {
                         {row.productId ? (
                           <div className="flex flex-col items-end gap-0.5 py-0.5">
                             <input
+                              ref={(el) => { if (el) rateInputRefs.current[row.rowKey] = el; }}
                               type="number"
                               min="0"
                               step="0.01"

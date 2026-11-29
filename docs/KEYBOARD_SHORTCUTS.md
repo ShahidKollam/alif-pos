@@ -39,6 +39,7 @@ Reference for cashiers and for the in-app Help window (**F1**).
 | **↑ / ↓** | Move between product rows (when product dropdown is closed); or navigate product suggestions / verify checkboxes |
 | **Enter** on product | Pick highlighted product (skips items already on the bill) |
 | **Enter** on qty | Move to product name on the next row |
+| **Alt+V** | Focus the first item’s verification tick; use **↑ / ↓** to move between ticks |
 | **Delete** / row trash | Remove a line |
 
 ## Customers — Receive payment

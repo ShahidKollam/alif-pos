@@ -11,7 +11,8 @@ contextBridge.exposeInMainWorld('alif', {
     categories: () => ipcRenderer.invoke('products:categories')
   },
   shell: {
-    openExternal: (url) => ipcRenderer.invoke('shell:openExternal', url)
+    openExternal: (url) => ipcRenderer.invoke('shell:openExternal', url),
+    printHtml: (html) => ipcRenderer.invoke('shell:printHtml', html)
   },
   invoices: {
     nextNumber: (m, invoiceDate) => ipcRenderer.invoke('invoices:nextNumber', m, invoiceDate),
@@ -62,5 +63,6 @@ contextBridge.exposeInMainWorld('alif', {
   app: {
     info: () => ipcRenderer.invoke('app:info')
   },
-  openExternal: (url) => ipcRenderer.invoke('shell:openExternal', url)
+  openExternal: (url) => ipcRenderer.invoke('shell:openExternal', url),
+  printHtml: (html) => ipcRenderer.invoke('shell:printHtml', html)
 });

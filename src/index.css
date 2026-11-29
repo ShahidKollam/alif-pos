@@ -220,6 +220,25 @@ input[type=number] { -moz-appearance: textfield; }
 }
 .field::placeholder { color: #64748b; font-weight: 400; }
 
+/* Billing is keyboard-first: make the active control and its row unmistakable. */
+.billing-page input:focus,
+.billing-page textarea:focus,
+.billing-page select:focus,
+.billing-page [tabindex]:focus {
+  border-color: #1e3a8a !important;
+  background-color: #eff6ff !important;
+  box-shadow: 0 0 0 3px rgba(30, 58, 138, 0.28) !important;
+  outline: 2px solid #1e3a8a !important;
+  outline-offset: 1px;
+}
+.billing-page .pos-table tbody tr:focus-within td {
+  background: #dbeafe !important;
+  border-top-color: #1e3a8a;
+  border-bottom-color: #1e3a8a;
+}
+.billing-page .pos-table tbody tr:focus-within td:first-child { border-left-color: #1e3a8a; }
+.billing-page .pos-table tbody tr:focus-within td:last-child { border-right-color: #1e3a8a; }
+
 .badge {
   display: inline-flex; align-items: center;
   font-size: 10px; font-weight: 600;
