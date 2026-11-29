@@ -54,6 +54,16 @@ export default function App() {
     return () => document.removeEventListener('fullscreenchange', onFs);
   }, []);
 
+  // Billing product search: collapse sidebar so product dropdown names are fully visible
+  useEffect(() => {
+    const collapse = () => {
+      setSidebarPinned(false);
+      setSidebarCollapsed(true);
+    };
+    window.addEventListener('alif:collapse-sidebar', collapse);
+    return () => window.removeEventListener('alif:collapse-sidebar', collapse);
+  }, []);
+
   const toggleFullscreen = useCallback(async () => {
     try {
       if (!document.fullscreenElement) {
