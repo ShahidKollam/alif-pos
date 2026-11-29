@@ -738,7 +738,7 @@ export default function Billing({ showToast }) {
   const invoiceDate = new Date().toLocaleDateString('en-GB');
 
   return (
-    <div className="flex flex-col h-full bg-[#eef2f7] min-h-0">
+    <div className="billing-page flex flex-col h-full bg-[#eef2f7] min-h-0">
       <BillingTabs tabs={tabs} activeId={activeId} onSelect={setActiveId} onClose={closeTab} onAdd={addTab} />
       <div className="flex-1 min-h-0 flex overflow-hidden">
         <div className="flex-1 min-w-0 flex flex-col min-h-0 px-3 py-2">
