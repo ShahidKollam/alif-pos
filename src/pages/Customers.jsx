@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Plus, Pencil, X, Banknote } from 'lucide-react';
+import { Plus, Pencil, X, Banknote, Tag } from 'lucide-react';
 import PageToolbar from '../components/PageToolbar';
+import PersonalPricesModal from '../components/PersonalPricesModal';
 import { api } from '../utils/api';
 import { formatINR } from '../utils/money';
 
@@ -18,6 +19,7 @@ export default function Customers({ showToast }) {
   const [payAmount, setPayAmount] = useState('');
   const [payNotes, setPayNotes] = useState('');
   const [payBusy, setPayBusy] = useState(false);
+  const [ppCustomer, setPpCustomer] = useState(null); // personal prices modal
 
   const load = useCallback(async () => {
     try { setList(await api.customers.list({ search: search || undefined })); }
@@ -60,6 +62,25 @@ export default function Customers({ showToast }) {
     return () => window.removeEventListener('alif:open-receive-payment', openPayEvt);
   }, []);
 
+  // Alt+P — personal prices for the first customer in the current list (or selected search hit)
+  useEffect(() => {
+    const onKey = (e) => {
+      if (!(e.altKey && e.key.toLowerCase() === 'p')) return;
+      e.preventDefault();
+      if (list.length === 1) {
+        setPpCustomer(list[0]);
+        return;
+      }
+      if (list.length > 0) {
+        setPpCustomer(list[0]);
+        return;
+      }
+      showToast('Select a customer first', 'error');
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [list, showToast]);
+
   const filteredForPay = list.filter((c) => {
     const q = paySearch.trim().toLowerCase();
     if (!q) return true;
@@ -90,7 +111,7 @@ export default function Customers({ showToast }) {
           <thead><tr>
             <th className="text-center" style={{ width: 40 }}>#</th><th>Name</th><th>Phone</th>
             <th className="text-right num">Old Balance</th><th className="text-right num">Advance</th>
-            <th className="text-center" style={{ width: 120 }}>Actions</th>
+            <th className="text-center" style={{ width: 140 }}>Actions</th>
           </tr></thead>
           <tbody>
             {list.map((c, idx) => (
@@ -102,6 +123,7 @@ export default function Customers({ showToast }) {
                 <td className="text-right num text-emerald-700">{formatINR(c.advance)}</td>
                 <td className="text-center">
                   <div className="inline-flex items-center justify-center gap-1">
+                    <button type="button" className="p-1.5 text-slate-400 hover:text-amber-700 rounded-lg hover:bg-amber-50" title="Personal prices (Alt+P)" onClick={() => setPpCustomer(c)}><Tag size={15} /></button>
                     <button type="button" className="p-1.5 text-slate-400 hover:text-emerald-600 rounded-lg hover:bg-emerald-50" title="Receive payment" onClick={() => openPay(c)}><Banknote size={15} /></button>
                     <button type="button" className="p-1.5 text-slate-400 hover:text-blue-600 rounded-lg hover:bg-blue-50" title="Edit" onClick={() => { setForm({ name: c.name, phone: c.phone || '', address: c.address || '', outstanding: c.outstanding, advance: c.advance }); setModal(c); }}><Pencil size={14} /></button>
                   </div>
@@ -171,6 +193,14 @@ export default function Customers({ showToast }) {
           </div>
         </div>
       )}
+
+      <PersonalPricesModal
+        open={!!ppCustomer}
+        customer={ppCustomer}
+        showToast={showToast}
+        onClose={() => setPpCustomer(null)}
+      />
+
     </div>
   );
 }
