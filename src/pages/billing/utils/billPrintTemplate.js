@@ -3,6 +3,7 @@ import { api } from '../../../utils/api';
 /**
  * Shared WhatsApp + thermal print layout — modelled on the shop ESTIMATE slip.
  * Items on one line: name, rate, qty, amount.
+ * All print text is pure black (#000000) for thermal readability.
  */
 
 function fmtNum(n) {
@@ -164,20 +165,33 @@ export function buildPrintHtml(ctx) {
   const html = `<!DOCTYPE html>
 <html><head><meta charset="utf-8"/><title>Estimate ${esc(tab.invoiceNo || '')}</title>
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { font-family: "Courier New", Courier, monospace; font-size: 12px; color: #000; padding: 8px 6px; max-width: 80mm; line-height: 1.35; }
-  .center { text-align: center; font-weight: 700; font-size: 14px; letter-spacing: 0.06em; margin-bottom: 6px; }
-  .meta { margin-bottom: 2px; }
-  .meta .k { display: inline-block; min-width: 9.5em; }
-  .sep { margin: 6px 0; overflow: hidden; white-space: nowrap; }
-  .item-line { margin: 2px 0 3px; font-variant-numeric: tabular-nums; word-break: break-word; }
-  .row { display: flex; justify-content: space-between; gap: 8px; padding: 1px 0; }
-  .row .lab { flex: 1; }
-  .row .val { text-align: right; font-variant-numeric: tabular-nums; }
-  .words { font-size: 11px; margin: 4px 0; }
-  .muted { color: #444; font-style: italic; }
-  .notes { margin-top: 8px; white-space: pre-wrap; font-size: 11px; }
-  @media print { body { padding: 0; max-width: none; } @page { margin: 3mm; size: auto; } }
+  * { box-sizing: border-box; margin: 0; padding: 0; color: #000000 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  html, body { background: #ffffff; }
+  body {
+    font-family: "Courier New", Courier, monospace;
+    font-size: 12px;
+    color: #000000 !important;
+    padding: 8px 6px;
+    max-width: 80mm;
+    line-height: 1.35;
+  }
+  .center { text-align: center; font-weight: 700; font-size: 14px; letter-spacing: 0.06em; margin-bottom: 6px; color: #000000 !important; }
+  .meta { margin-bottom: 2px; color: #000000 !important; }
+  .meta .k { display: inline-block; min-width: 9.5em; color: #000000 !important; }
+  .sep { margin: 6px 0; overflow: hidden; white-space: nowrap; color: #000000 !important; }
+  .item-line { margin: 2px 0 3px; font-variant-numeric: tabular-nums; word-break: break-word; color: #000000 !important; }
+  .row { display: flex; justify-content: space-between; gap: 8px; padding: 1px 0; color: #000000 !important; }
+  .row .lab { flex: 1; color: #000000 !important; }
+  .row .val { text-align: right; font-variant-numeric: tabular-nums; color: #000000 !important; }
+  .words { font-size: 11px; margin: 4px 0; color: #000000 !important; }
+  .muted { color: #000000 !important; font-style: italic; }
+  .notes { margin-top: 8px; white-space: pre-wrap; font-size: 11px; color: #000000 !important; }
+  strong { color: #000000 !important; font-weight: 700; }
+  @media print {
+    * { color: #000000 !important; }
+    body { padding: 0; max-width: none; color: #000000 !important; }
+    @page { margin: 3mm; size: auto; }
+  }
 </style></head><body>
   <div class="center">ESTIMATE</div>
   <div class="meta"><span class="k">Estimate No</span>:  ${esc(tab.invoiceNo || '')}</div>
