@@ -1,245 +1,902 @@
 import { api } from '../../../utils/api';
 
 /**
- * Shared WhatsApp + thermal print layout — modelled on the shop ESTIMATE slip.
- * Items on one line: name, rate, qty, amount.
- * All print text is pure black (#000000) for thermal readability.
+ * Shared WhatsApp and thermal receipt template.
+ * Existing billing calculations are preserved.
  */
 
 function fmtNum(n) {
-  const v = Number(n) || 0;
   return new Intl.NumberFormat('en-IN', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
-  }).format(v);
+  }).format(Number(n) || 0);
 }
 
 export function formatDrCr(amount) {
   const n = Number(amount) || 0;
+
   if (n > 0) return `${fmtNum(n)} Dr`;
   if (n < 0) return `${fmtNum(Math.abs(n))} Cr`;
+
   return fmtNum(0);
 }
 
 function amountInWords(amount) {
-  const n = Math.round((Number(amount) || 0) * 100) / 100;
-  const whole = Math.floor(n);
-  const paise = Math.round((n - whole) * 100);
-  const ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
-  const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+  const n = Math.round(Math.abs(Number(amount) || 0) * 100);
+  const whole = Math.floor(n / 100);
+  const paise = n % 100;
+
+  const ones = [
+    '', 'One', 'Two', 'Three', 'Four', 'Five',
+    'Six', 'Seven', 'Eight', 'Nine', 'Ten',
+    'Eleven', 'Twelve', 'Thirteen', 'Fourteen',
+    'Fifteen', 'Sixteen', 'Seventeen',
+    'Eighteen', 'Nineteen',
+  ];
+
+  const tens = [
+    '', '', 'Twenty', 'Thirty', 'Forty',
+    'Fifty', 'Sixty', 'Seventy', 'Eighty',
+    'Ninety',
+  ];
+
   function underThousand(x) {
     if (x === 0) return '';
     if (x < 20) return ones[x];
-    if (x < 100) return `${tens[Math.floor(x / 10)]}${x % 10 ? ` ${ones[x % 10]}` : ''}`.trim();
+
+    if (x < 100) {
+      return `${tens[Math.floor(x / 10)]}${x % 10 ? ` ${ones[x % 10]}` : ''
+        }`;
+    }
+
     const h = Math.floor(x / 100);
     const r = x % 100;
-    return `${ones[h]} Hundred${r ? ` ${underThousand(r)}` : ''}`.trim();
+
+    return `${ones[h]} Hundred${r ? ` ${underThousand(r)}` : ''
+      }`;
   }
+
   function toWords(x) {
     if (x === 0) return 'Zero';
+
     const crore = Math.floor(x / 10000000);
     const lakh = Math.floor((x % 10000000) / 100000);
     const thousand = Math.floor((x % 100000) / 1000);
     const rest = x % 1000;
+
     const parts = [];
-    if (crore) parts.push(`${underThousand(crore)} Crore`);
+
+    if (crore) parts.push(`${toWords(crore)} Crore`);
     if (lakh) parts.push(`${underThousand(lakh)} Lakh`);
-    if (thousand) parts.push(`${underThousand(thousand)} Thousand`);
+    if (thousand) {
+      parts.push(`${underThousand(thousand)} Thousand`);
+    }
+
     if (rest) parts.push(underThousand(rest));
-    return parts.join(' ').trim();
+
+    return parts.join(' ');
   }
-  let s = `Rupees ${toWords(whole)}`;
-  if (paise > 0) s += ` and ${toWords(paise)} Paise`;
-  return `${s} Only`;
+
+  let words = `Rupees ${toWords(whole)}`;
+
+  if (paise > 0) {
+    words += ` and ${toWords(paise)} Paise`;
+  }
+
+  return `${Number(amount) < 0 ? 'Minus ' : ''}${words} Only`;
 }
 
-function lineSep(ch = '-', width = 42) {
+/* --------------------------------------------------
+   SHARED HELPERS
+-------------------------------------------------- */
+
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function lineSep(ch = '-', width = 36) {
   return ch.repeat(width);
 }
 
-function billHeaderLines(tab, dateStr, timeStr) {
-  const lines = [];
-  lines.push('ESTIMATE');
-  lines.push(`Estimate No  :  ${tab.invoiceNo || ''}`);
-  lines.push(`Date \\ Time  :  ${dateStr} ${timeStr}`);
-  lines.push(`Customer Name :  ${tab.customerName || 'Walk-in'}`);
-  lines.push(`Cust Mobile No :  ${tab.customerPhone || ''}`);
-  lines.push(lineSep('*'));
-  return lines;
+function getDateTime() {
+  const now = new Date();
+
+  return {
+    dateStr: now
+      .toLocaleDateString('en-GB')
+      .replace(/\//g, '-'),
+
+    timeStr: now.toLocaleTimeString('en-IN', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true,
+    }),
+  };
 }
 
-function productLines(filledItems, rateOf, itemAmount) {
-  const lines = [];
-  if (!filledItems.length) {
-    lines.push('(No products — balance payment)');
-    return lines;
-  }
-  filledItems.forEach((it, idx) => {
-    const name = String(it.productName || '').trim();
-    const rate = fmtNum(rateOf(it));
-    const qty = String(Number(it.quantity) || 0);
-    const amt = fmtNum(itemAmount(it));
-    lines.push(`${idx + 1}. ${name}  ${rate} x ${qty} = ${amt}`);
-  });
-  return lines;
-}
-
-function calcAndAccountLines(ctx) {
+function getBillSummary(ctx) {
   const {
-    tab, subtotal, discountType, discountVal, billAmount, oldBalance, totalAmount, paidAmount, balanceAmount, appliedAdvance = 0, excess = 0,
+    tab = {},
+    subtotal = 0,
+    discountType,
+    discountVal = 0,
+    billAmount = 0,
+    oldBalance = 0,
+    totalAmount = 0,
+    paidAmount = 0,
+    balanceAmount = 0,
+    appliedAdvance = 0,
+    excess = 0,
   } = ctx;
-  const lines = [];
-  lines.push(lineSep('-'));
-  lines.push(`Total              ${fmtNum(subtotal)}`);
-  {
-    const discNote = discountType === 'percent' && discountVal > 0 ? ` (${Number(tab.discount) || 0}%)` : '';
-    lines.push(`Less : Discount${discNote}`);
-    lines.push(`                     ${fmtNum(discountVal)}`);
-  }
-  const beforeRound = Math.round((subtotal - discountVal) * 100) / 100;
-  lines.push(`Total              ${fmtNum(beforeRound)}`);
-  const roundOff = Math.round((billAmount - beforeRound) * 100) / 100;
-  lines.push(`Add  : Rounded Off(${roundOff >= 0 ? '+' : '-'})`);
-  lines.push(`                     ${fmtNum(Math.abs(roundOff))}`);
-  lines.push(lineSep('-'));
-  lines.push(`Bill Amount  :      ${fmtNum(billAmount)}`);
-  lines.push(amountInWords(billAmount));
-  lines.push(lineSep('-'));
-  lines.push(`Old Balance  :      ${tab.customerId ? formatDrCr(oldBalance) : fmtNum(0)}`);
-  lines.push(lineSep('-'));
-  lines.push(`Total Amount :      ${fmtNum(totalAmount)}`);
-  if (appliedAdvance > 0) lines.push(`Applied Advance:   - ${fmtNum(appliedAdvance)}`);
-  lines.push(lineSep('-'));
-  const pm = tab.payMethod || 'cash';
-  if (pm === 'both') {
-    lines.push(`Paid Amount  :      Cash ${fmtNum(Number(tab.cashAmount) || 0)} + UPI ${fmtNum(Number(tab.upiAmount) || 0)}`);
-  } else if (pm === 'upi') {
-    lines.push(`Paid Amount  :      ${fmtNum(paidAmount)} (UPI)`);
-  } else {
-    lines.push(`Paid Amount  :      ${fmtNum(paidAmount)}`);
-  }
-  lines.push(`Bal Amount   :      ${formatDrCr(balanceAmount)}`);
-  if (excess > 0 && tab.treatExcessAsAdvance) lines.push(`Extra as advance:  ${fmtNum(excess)}`);
-  return lines;
+
+  const beforeRound =
+    Math.round(
+      (Number(subtotal) - Number(discountVal)) * 100
+    ) / 100;
+
+  const roundOff =
+    Math.round(
+      (Number(billAmount) - beforeRound) * 100
+    ) / 100;
+
+  const discountNote =
+    discountType === 'percent' && discountVal > 0
+      ? ` (${Number(tab.discount) || 0}%)`
+      : '';
+
+  const paymentMethod = tab.payMethod || 'cash';
+
+  return {
+    subtotal,
+    discountVal,
+    discountNote,
+    beforeRound,
+    roundOff,
+    billAmount,
+    oldBalance: tab.customerId ? oldBalance : 0,
+    totalAmount,
+    paidAmount,
+    balanceAmount,
+    appliedAdvance,
+    excess,
+    paymentMethod,
+    cashAmount: Number(tab.cashAmount) || 0,
+    upiAmount: Number(tab.upiAmount) || 0,
+    treatExcessAsAdvance: tab.treatExcessAsAdvance,
+  };
 }
+
+function getProductRows(ctx) {
+  const {
+    filledItems = [],
+    rateOf,
+    itemAmount,
+  } = ctx;
+
+  return filledItems.map((item, index) => ({
+    no: index + 1,
+    name: String(item.productName || '').trim(),
+    rate: fmtNum(rateOf(item)),
+    qty: String(Number(item.quantity) || 0),
+    amount: fmtNum(itemAmount(item)),
+  }));
+}
+
+/* --------------------------------------------------
+   WHATSAPP BILL
+-------------------------------------------------- */
 
 export function buildWhatsAppText(ctx) {
-  const { tab, filledItems, rateOf, itemAmount } = ctx;
-  const now = new Date();
-  const dateStr = now.toLocaleDateString('en-GB').replace(/\//g, '-');
-  const timeStr = now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
-  const lines = [
-    ...billHeaderLines(tab, dateStr, timeStr),
-    ...productLines(filledItems, rateOf, itemAmount),
-    ...calcAndAccountLines(ctx),
-  ];
-  if (tab.notes) { lines.push(''); lines.push(String(tab.notes)); }
+  const { tab = {} } = ctx;
+
+  const { dateStr, timeStr } = getDateTime();
+  const products = getProductRows(ctx);
+  const summary = getBillSummary(ctx);
+
+  const WIDTH = 40;
+  const separator = '-'.repeat(WIDTH);
+  const lines = [];
+
+  function addRow(label, value) {
+    const left = String(label);
+    const right = String(value);
+
+    const spaces = Math.max(
+      1,
+      WIDTH - left.length - right.length
+    );
+
+    lines.push(
+      `${left}${' '.repeat(spaces)}${right}`
+    );
+  }
+
+  // Bill header
+  lines.push('              ESTIMATE');
+  lines.push(separator);
+
+  lines.push(`Estimate No   : ${tab.invoiceNo || ''}`);
+  lines.push(`Date / Time   : ${dateStr} ${timeStr}`);
+  lines.push(`Customer Name : ${tab.customerName || 'Walk-in'}`);
+  if (String(tab.customerPhone || '').trim()) lines.push(`Mobile No     : ${tab.customerPhone}`);
+
+  lines.push(separator);
+
+  // Products - one line per item
+  if (!products.length) {
+    lines.push('(No products - balance payment)');
+  } else {
+    products.forEach((product) => {
+      const name = `${product.no}. ${product.name}`;
+
+      const details =
+        `${product.rate} x ${product.qty} = ${product.amount}`;
+
+      addRow(name, details);
+    });
+  }
+
+  lines.push(separator);
+
+  // Bill summary
+  addRow('Subtotal', fmtNum(summary.subtotal));
+
+  if (Number(summary.discountVal) > 0) addRow(`Discount${summary.discountNote}`, fmtNum(summary.discountVal));
+
+  if (Math.abs(Number(summary.roundOff) || 0) > 0.0001) addRow('Rounded Off', fmtNum(summary.roundOff));
+
+  lines.push(separator);
+
+  addRow(
+    'Bill Amount',
+    fmtNum(summary.billAmount)
+  );
+
+  lines.push(amountInWords(summary.billAmount));
+
+  lines.push(separator);
+
+  // Customer account summary
+  addRow(
+    'Old Balance',
+    formatDrCr(summary.oldBalance)
+  );
+
+  addRow(
+    'Total Amount',
+    fmtNum(summary.totalAmount)
+  );
+
+  if (summary.appliedAdvance > 0) {
+    addRow(
+      'Applied Advance',
+      `- ${fmtNum(summary.appliedAdvance)}`
+    );
+  }
+
+  addRow(
+    'Paid Amount',
+    fmtNum(summary.paidAmount)
+  );
+
+  if (summary.paymentMethod === 'both') {
+    addRow('  Cash', fmtNum(summary.cashAmount));
+    addRow('  UPI', fmtNum(summary.upiAmount));
+  } else if (summary.paymentMethod === 'upi') {
+    addRow('Payment Mode', 'UPI');
+  }
+
+  addRow(
+    'Balance Amount',
+    formatDrCr(summary.balanceAmount)
+  );
+
+  if (
+    summary.excess > 0 &&
+    summary.treatExcessAsAdvance
+  ) {
+    addRow(
+      'Extra as Advance',
+      fmtNum(summary.excess)
+    );
+  }
+
+  lines.push(separator);
+
+  if (tab.notes) {
+    lines.push(`Note: ${String(tab.notes)}`);
+  }
+
   return lines.join('\n');
 }
+/* --------------------------------------------------
+   THERMAL PRINT HTML
+-------------------------------------------------- */
 
 export function buildPrintHtml(ctx) {
-  const {
-    tab, filledItems, subtotal, discountType, discountVal, billAmount, oldBalance, totalAmount, paidAmount, balanceAmount, appliedAdvance = 0, excess = 0, rateOf, itemAmount,
-  } = ctx;
-  if (!tab?.savedInvoiceId) return { ok: false, error: 'Save the bill first, then print' };
-  const now = new Date();
-  const dateStr = now.toLocaleDateString('en-GB').replace(/\//g, '-');
-  const timeStr = now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
-  const esc = (s) => String(s ?? '').split('&').join('&' + 'amp;').split('<').join('&' + 'lt;').split('>').join('&' + 'gt;');
-  const productBlock = filledItems.length
-    ? filledItems.map((it, idx) => {
-        const name = esc(String(it.productName || '').trim());
-        const rate = esc(fmtNum(rateOf(it)));
-        const qty = esc(String(Number(it.quantity) || 0));
-        const amt = esc(fmtNum(itemAmount(it)));
-        return `<div class="item-line">${idx + 1}. ${name} &nbsp; ${rate} x ${qty} = <strong>${amt}</strong></div>`;
-      }).join('')
-    : '<div class="muted">(No products — balance payment)</div>';
-  const discNote = discountType === 'percent' && discountVal > 0 ? ` (${Number(tab.discount) || 0}%)` : '';
-  const beforeRound = Math.round((subtotal - discountVal) * 100) / 100;
-  const roundOff = Math.round((billAmount - beforeRound) * 100) / 100;
-  const pm = tab.payMethod || 'cash';
-  let paidDisplay = esc(fmtNum(paidAmount));
-  if (pm === 'both') paidDisplay = `Cash ${esc(fmtNum(Number(tab.cashAmount) || 0))} + UPI ${esc(fmtNum(Number(tab.upiAmount) || 0))}`;
-  else if (pm === 'upi') paidDisplay = `${esc(fmtNum(paidAmount))} (UPI)`;
-  const html = `<!DOCTYPE html>
-<html><head><meta charset="utf-8"/><title>Estimate ${esc(tab.invoiceNo || '')}</title>
-<style>
-  * { box-sizing: border-box; margin: 0; padding: 0; color: #000000 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  html, body { background: #ffffff; }
-  body {
-    font-family: "Courier New", Courier, monospace;
-    font-size: 12px;
-    color: #000000 !important;
-    padding: 8px 6px;
-    max-width: 80mm;
-    line-height: 1.35;
+  const { tab = {} } = ctx;
+
+  if (!tab.savedInvoiceId) {
+    return {
+      ok: false,
+      error: 'Save the bill first, then print',
+    };
   }
-  .center { text-align: center; font-weight: 700; font-size: 14px; letter-spacing: 0.06em; margin-bottom: 6px; color: #000000 !important; }
-  .meta { margin-bottom: 2px; color: #000000 !important; }
-  .meta .k { display: inline-block; min-width: 9.5em; color: #000000 !important; }
-  .sep { margin: 6px 0; overflow: hidden; white-space: nowrap; color: #000000 !important; }
-  .item-line { margin: 2px 0 3px; font-variant-numeric: tabular-nums; word-break: break-word; color: #000000 !important; }
-  .row { display: flex; justify-content: space-between; gap: 8px; padding: 1px 0; color: #000000 !important; }
-  .row .lab { flex: 1; color: #000000 !important; }
-  .row .val { text-align: right; font-variant-numeric: tabular-nums; color: #000000 !important; }
-  .words { font-size: 11px; margin: 4px 0; color: #000000 !important; }
-  .muted { color: #000000 !important; font-style: italic; }
-  .notes { margin-top: 8px; white-space: pre-wrap; font-size: 11px; color: #000000 !important; }
-  strong { color: #000000 !important; font-weight: 700; }
-  @media print {
-    * { color: #000000 !important; }
-    body { padding: 0; max-width: none; color: #000000 !important; }
-    @page { margin: 3mm; size: auto; }
+
+  const esc = escapeHtml;
+
+  const { dateStr, timeStr } = getDateTime();
+  const products = getProductRows(ctx);
+  const summary = getBillSummary(ctx);
+
+  function summaryRow(label, value, className = '') {
+    return `
+      <div class="summary-row ${className}">
+        <span class="summary-label">
+          ${esc(label)}
+        </span>
+        <span class="summary-value">
+          ${esc(value)}
+        </span>
+      </div>
+    `;
   }
-</style></head><body>
-  <div class="center">ESTIMATE</div>
-  <div class="meta"><span class="k">Estimate No</span>:  ${esc(tab.invoiceNo || '')}</div>
-  <div class="meta"><span class="k">Date \\ Time</span>:  ${esc(dateStr)} ${esc(timeStr)}</div>
-  <div class="meta"><span class="k">Customer Name</span>:  ${esc(tab.customerName || 'Walk-in')}</div>
-  <div class="meta"><span class="k">Cust Mobile No</span>:  ${esc(tab.customerPhone || '')}</div>
-  <div class="sep">${esc(lineSep('*'))}</div>
-  ${productBlock}
-  <div class="sep">${esc(lineSep('-'))}</div>
-  <div class="row"><span class="lab">Total</span><span class="val">${esc(fmtNum(subtotal))}</span></div>
-  <div class="row"><span class="lab">Less : Discount${esc(discNote)}</span><span class="val">${esc(fmtNum(discountVal))}</span></div>
-  <div class="row"><span class="lab">Total</span><span class="val">${esc(fmtNum(beforeRound))}</span></div>
-  <div class="row"><span class="lab">Add  : Rounded Off(${roundOff >= 0 ? '+' : '-'})</span><span class="val">${esc(fmtNum(Math.abs(roundOff)))}</span></div>
-  <div class="sep">${esc(lineSep('-'))}</div>
-  <div class="row"><span class="lab">Bill Amount</span><span class="val"><strong>${esc(fmtNum(billAmount))}</strong></span></div>
-  <div class="words">${esc(amountInWords(billAmount))}</div>
-  <div class="sep">${esc(lineSep('-'))}</div>
-  <div class="row"><span class="lab">Old Balance</span><span class="val">${tab.customerId ? esc(formatDrCr(oldBalance)) : esc(fmtNum(0))}</span></div>
-  <div class="sep">${esc(lineSep('-'))}</div>
-  <div class="row"><span class="lab">Total Amount</span><span class="val"><strong>${esc(fmtNum(totalAmount))}</strong></span></div>
-  ${appliedAdvance > 0 ? `<div class="row"><span class="lab">Applied Advance</span><span class="val">- ${esc(fmtNum(appliedAdvance))}</span></div>` : ''}
-  <div class="sep">${esc(lineSep('-'))}</div>
-  <div class="row"><span class="lab">Paid Amount</span><span class="val">${paidDisplay}</span></div>
-  <div class="row"><span class="lab">Bal Amount</span><span class="val"><strong>${esc(formatDrCr(balanceAmount))}</strong></span></div>
-  ${excess > 0 && tab.treatExcessAsAdvance ? `<div class="row"><span class="lab">Extra as advance</span><span class="val">${esc(fmtNum(excess))}</span></div>` : ''}
-  ${tab.notes ? `<div class="notes">${esc(tab.notes)}</div>` : ''}
-</body></html>`;
-  return { ok: true, html };
+
+  function metaRow(label, value) {
+    return `
+      <div class="meta-row">
+        <span class="meta-label">
+          ${esc(label)}
+        </span>
+        <span>:</span>
+        <span class="meta-value">
+          ${esc(value)}
+        </span>
+      </div>
+    `;
+  }
+
+  const productBlock = products.length
+    ? `
+      <table class="products">
+        <colgroup>
+          <col class="col-no" />
+          <col class="col-name" />
+          <col class="col-rate" />
+          <col class="col-qty" />
+          <col class="col-amount" />
+        </colgroup>
+
+        <thead>
+          <tr>
+            <th>No</th>
+            <th class="left">Item</th>
+            <th class="right">Rate</th>
+            <th class="right">Qty</th>
+            <th class="right">Amount</th>
+          </tr>
+        </thead>
+
+        <tbody>
+          ${products.map((product) => `
+            <tr>
+              <td>${product.no}</td>
+
+              <td class="product-name">
+                ${esc(product.name)}
+              </td>
+
+              <td class="right numeric">
+                ${esc(product.rate)}
+              </td>
+
+              <td class="right numeric">
+                ${esc(product.qty)}
+              </td>
+
+              <td class="right numeric">
+                ${esc(product.amount)}
+              </td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    `
+    : `
+      <div class="empty">
+        (No products — balance payment)
+      </div>
+    `;
+
+  let paymentBlock = summaryRow(
+    'Paid Amount',
+    fmtNum(summary.paidAmount),
+    'strong'
+  );
+
+  if (summary.paymentMethod === 'both') {
+    paymentBlock += summaryRow(
+      'Cash',
+      fmtNum(summary.cashAmount),
+      'payment-detail'
+    );
+
+    paymentBlock += summaryRow(
+      'UPI',
+      fmtNum(summary.upiAmount),
+      'payment-detail'
+    );
+  } else if (summary.paymentMethod === 'upi') {
+    paymentBlock += summaryRow(
+      'Payment Mode',
+      'UPI',
+      'payment-detail'
+    );
+  }
+
+  const html = `
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  />
+
+  <title>
+    Estimate ${esc(tab.invoiceNo || '')}
+  </title>
+
+  <style>
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      color: #000000 !important;
+    }
+
+    html,
+    body {
+      background: #ffffff;
+    }
+
+    body {
+      width: 100%;
+      max-width: 80mm;
+      margin: 0 auto;
+      padding: 3mm;
+
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 12px;
+      line-height: 1.4;
+
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    .receipt {
+      width: 100%;
+    }
+
+    /* Heading */
+
+    .receipt-title {
+      text-align: center;
+      font-size: 19px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      margin-bottom: 10px;
+    }
+
+    /* Customer details */
+
+    .meta-row {
+      display: grid;
+      grid-template-columns: 30mm 2mm minmax(0, 1fr);
+      gap: 2px;
+      margin-bottom: 3px;
+      font-size: 11px;
+    }
+
+    .meta-label {
+      font-weight: 500;
+    }
+
+    .meta-value {
+      font-weight: 600;
+      overflow-wrap: anywhere;
+    }
+
+    /* Separators */
+
+    .separator {
+      border-top: 1px dashed #000000;
+      margin: 7px 0;
+    }
+
+    .solid-separator {
+      border-top: 1px solid #000000;
+      margin: 7px 0;
+    }
+
+    /* Product table */
+
+    .products {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+      font-size: 11px;
+    }
+
+    .col-no {
+      width: 7%;
+    }
+
+    .col-name {
+      width: 33%;
+    }
+
+    .col-rate {
+      width: 19%;
+    }
+
+    .col-qty {
+      width: 15%;
+    }
+
+    .col-amount {
+      width: 26%;
+    }
+
+    .products th {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 5px 2px;
+      border-bottom: 1px solid #000000;
+      text-align: left;
+    }
+
+    .products td {
+      padding: 5px 2px;
+      vertical-align: top;
+    }
+
+    .products tr {
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+
+    .products thead {
+      display: table-header-group;
+    }
+
+    .product-name {
+      overflow-wrap: anywhere;
+      font-weight: 500;
+    }
+
+    .numeric {
+      font-variant-numeric: tabular-nums;
+      overflow-wrap: anywhere;
+    }
+
+    .products .right {
+      text-align: right;
+    }
+
+    .products .left {
+      text-align: left;
+    }
+
+    .empty {
+      padding: 6px 0;
+      font-size: 11px;
+      font-style: italic;
+    }
+
+    /* Bill summary */
+
+    .summary-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      padding: 2px 0;
+      font-size: 12px;
+    }
+
+    .summary-label {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .summary-value {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      overflow-wrap: anywhere;
+      max-width: 55%;
+    }
+
+    .strong {
+      font-weight: 700;
+    }
+
+    .bill-amount {
+      font-size: 14px;
+      font-weight: 800;
+      padding: 3px 0;
+    }
+
+    .total-amount {
+      font-size: 15px;
+      font-weight: 800;
+      padding: 4px 0;
+    }
+
+    .balance-amount {
+      font-size: 15px;
+      font-weight: 800;
+      padding: 4px 0;
+    }
+
+    .payment-detail {
+      font-size: 11px;
+      padding-left: 8px;
+    }
+
+    .amount-words {
+      font-size: 10px;
+      font-weight: 500;
+      line-height: 1.4;
+      margin-top: 5px;
+      overflow-wrap: anywhere;
+    }
+
+    .notes {
+      font-size: 11px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      margin-top: 7px;
+    }
+
+    /* Narrow paper */
+
+    @media screen and (max-width: 240px) {
+      .products {
+        font-size: 9px;
+      }
+
+      .products th {
+        font-size: 9px;
+      }
+
+      .meta-row {
+        grid-template-columns:
+          23mm 2mm minmax(0, 1fr);
+        font-size: 10px;
+      }
+
+      .summary-row {
+        font-size: 11px;
+      }
+    }
+
+    /* Thermal printing */
+
+    @media print {
+      html,
+      body {
+        width: 100%;
+        max-width: none;
+        padding: 0;
+        margin: 0;
+      }
+
+      .receipt {
+        width: 100%;
+        max-width: 74mm;
+        margin: 0 auto;
+      }
+
+      @page {
+        size: auto;
+        margin: 3mm;
+      }
+    }
+
+  </style>
+</head>
+
+<body>
+
+  <div class="receipt">
+
+    <div class="receipt-title">
+      ESTIMATE
+    </div>
+
+    ${metaRow('Estimate No', tab.invoiceNo || '')}
+
+    ${metaRow(
+    'Date / Time',
+    `${dateStr} ${timeStr}`
+  )}
+
+    ${metaRow(
+    'Customer Name',
+    tab.customerName || 'Walk-in'
+  )}
+
+    ${String(tab.customerPhone || '').trim() ? metaRow('Cust Mobile No', tab.customerPhone) : ''}
+
+    <div class="separator"></div>
+
+    ${productBlock}
+
+    <div class="separator"></div>
+
+    ${summaryRow(
+    'Subtotal',
+    fmtNum(summary.subtotal)
+  )}
+
+    ${Number(summary.discountVal) > 0 ? summaryRow(`Discount${summary.discountNote}`, fmtNum(summary.discountVal)) : ''}
+
+    ${Math.abs(Number(summary.roundOff) || 0) > 0.0001 ? summaryRow('Rounded Off', `${summary.roundOff >= 0 ? '+' : '-'}${fmtNum(Math.abs(summary.roundOff))}`) : ''}
+
+    <div class="solid-separator"></div>
+
+    ${summaryRow(
+    'Bill Amount',
+    fmtNum(summary.billAmount),
+    'bill-amount'
+  )}
+
+    <div class="amount-words">
+      ${esc(amountInWords(summary.billAmount))}
+    </div>
+
+    <div class="solid-separator"></div>
+
+    ${summaryRow(
+    'Old Balance',
+    formatDrCr(summary.oldBalance),
+    'strong'
+  )}
+
+    <div class="solid-separator"></div>
+
+    ${summaryRow(
+    'Total Amount',
+    fmtNum(summary.totalAmount),
+    'total-amount'
+  )}
+
+    ${summary.appliedAdvance > 0
+      ? summaryRow(
+        'Applied Advance',
+        `- ${fmtNum(summary.appliedAdvance)}`
+      )
+      : ''
+    }
+
+    <div class="solid-separator"></div>
+
+    ${paymentBlock}
+
+    <div class="solid-separator"></div>
+
+    ${summaryRow(
+      'Balance Amount',
+      formatDrCr(summary.balanceAmount),
+      'balance-amount'
+    )}
+
+    ${summary.excess > 0 &&
+      summary.treatExcessAsAdvance
+      ? summaryRow(
+        'Extra as Advance',
+        fmtNum(summary.excess)
+      )
+      : ''
+    }
+
+    <div class="solid-separator"></div>
+
+    ${tab.notes
+      ? `<div class="notes">
+            ${esc(tab.notes)}
+           </div>`
+      : ''
+    }
+
+  </div>
+
+</body>
+</html>`;
+
+  return {
+    ok: true,
+    html,
+  };
 }
+
+/* --------------------------------------------------
+   ELECTRON / BROWSER PRINT
+-------------------------------------------------- */
 
 export async function printBillHtml(ctx, printFn) {
   const built = buildPrintHtml(ctx);
+
   if (!built.ok) return built;
-  const doPrint = typeof printFn === 'function' ? printFn : (html) => api.printHtml(html);
+
+  const doPrint =
+    typeof printFn === 'function'
+      ? printFn
+      : (html) => api.printHtml(html);
+
   try {
     const res = await doPrint(built.html);
-    if (res && res.ok) return { ok: true, silent: true };
-    if (res && res.error && res.error !== 'not-electron') return { ok: false, error: res.error || 'Print failed' };
+
+    if (res && res.ok) {
+      return {
+        ok: true,
+        silent: true,
+      };
+    }
+
+    if (
+      res &&
+      res.error &&
+      res.error !== 'not-electron'
+    ) {
+      return {
+        ok: false,
+        error: res.error || 'Print failed',
+      };
+    }
   } catch (err) {
-    if (err && String(err.message || '').includes('Electron')) return { ok: false, error: err.message };
+    if (
+      err &&
+      String(err.message || '').includes('Electron')
+    ) {
+      return {
+        ok: false,
+        error: err.message,
+      };
+    }
   }
+
   const w = window.open('', '_blank');
-  if (w) {
-    w.document.write(built.html);
-    w.document.close();
-    w.focus();
-    setTimeout(() => { try { w.print(); } catch (_) {} }, 250);
-    return { ok: true, silent: false };
+
+  if (!w) {
+    return {
+      ok: false,
+      error: 'Could not open print window',
+    };
   }
-  return { ok: false, error: 'Could not open print window' };
+
+  w.document.write(built.html);
+  w.document.close();
+  w.focus();
+
+  setTimeout(() => {
+    try {
+      w.print();
+    } catch (_) { }
+  }, 250);
+
+  return {
+    ok: true,
+    silent: false,
+  };
 }
