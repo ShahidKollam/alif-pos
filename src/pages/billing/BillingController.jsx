@@ -634,7 +634,19 @@ export default function Billing({ showToast }) {
     function onVerifyKey(e, row, idx) {
     if (e.key === 'ArrowDown') { e.preventDefault(); for (let i = idx + 1; i < tab.items.length; i++) if (tab.items[i].productId) { verifyRefs.current[tab.items[i].rowKey]?.focus(); return; } }
     else if (e.key === 'ArrowUp') { e.preventDefault(); for (let i = idx - 1; i >= 0; i--) if (tab.items[i].productId) { verifyRefs.current[tab.items[i].rowKey]?.focus(); return; } }
-    else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (row.productId) updateRow(row.rowKey, { verified: !row.verified }); }
+    else if (e.key === ' ' || e.key === 'Enter') {
+      e.preventDefault();
+      if (!row.productId) return;
+      updateRow(row.rowKey, { verified: !row.verified });
+      if (e.key === 'Enter') {
+        for (let i = idx + 1; i < tab.items.length; i++) {
+          if (tab.items[i].productId) {
+            requestAnimationFrame(() => verifyRefs.current[tab.items[i].rowKey]?.focus());
+            break;
+          }
+        }
+      }
+    }
   }
   function onWrKey(e) {
     const k = e.key.toLowerCase();
