@@ -147,6 +147,13 @@ export default function Customers({ showToast }) {
                 <div><label className="text-xs text-slate-500">Opening Old Balance ₹</label><input type="number" className="field mt-1" value={form.outstanding} onChange={(e) => setForm({ ...form, outstanding: e.target.value })} /></div>
                 <div><label className="text-xs text-slate-500">Opening advance ₹</label><input type="number" className="field mt-1" value={form.advance} onChange={(e) => setForm({ ...form, advance: e.target.value })} /></div>
               </>)}
+              {modal !== 'add' && (<>
+                <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                  <strong>Payment data warning:</strong> changing balances is a manual correction. The adjustment will be recorded in this customer’s ledger.
+                </div>
+                <div><label className="text-xs text-slate-500">Old Balance ₹</label><input type="number" min="0" className="field mt-1" value={form.outstanding} onChange={(e) => setForm({ ...form, outstanding: e.target.value })} /></div>
+                <div><label className="text-xs text-slate-500">Advance Balance ₹</label><input type="number" min="0" className="field mt-1" value={form.advance} onChange={(e) => setForm({ ...form, advance: e.target.value })} /></div>
+              </>)}
             </div>
             <div className="px-5 py-3 bg-slate-50 border-t flex justify-end gap-2">
               <button type="button" className="btn btn-ghost" onClick={() => setModal(null)}>Cancel</button>

@@ -60,12 +60,30 @@ export function createCustomer(data) {
 
 export function updateCustomer(id, data) {
   const db = getDb();
-  if (!getCustomer(id)) throw new Error('Customer not found');
+  const current = getCustomer(id);
+  if (!current) throw new Error('Customer not found');
   if (!data.name?.trim()) throw new Error('Customer name is required');
-  db.prepare(`
-    UPDATE customers SET name=?, phone=?, address=?, updated_at=datetime('now') WHERE id=?
-  `).run(data.name.trim(), data.phone?.trim() || null, data.address?.trim() || null, id);
-  return getCustomer(id);
+  return db.transaction(() => {
+    const nextOutstanding = data.outstanding === undefined ? current.outstanding : Number(data.outstanding) || 0;
+    const nextAdvance = data.advance === undefined ? current.advance : Number(data.advance) || 0;
+    if (nextOutstanding < 0 || nextAdvance < 0) throw new Error('Balances cannot be negative');
+    const outstandingDelta = toPaise(nextOutstanding) - toPaise(current.outstanding);
+    const advanceDelta = toPaise(nextAdvance) - toPaise(current.advance);
+    db.prepare(`
+      UPDATE customers SET name=?, phone=?, address=?, outstanding_paise=?, advance_paise=?, updated_at=datetime('now') WHERE id=?
+    `).run(data.name.trim(), data.phone?.trim() || null, data.address?.trim() || null, toPaise(nextOutstanding), toPaise(nextAdvance), id);
+    if (outstandingDelta !== 0) {
+      db.prepare(`INSERT INTO ledger_entries (customer_id, entry_type, amount_paise, balance_after_paise, reference_type, notes)
+        VALUES (?, 'balance_adjustment', ?, ?, 'customer', ?)`)
+        .run(id, outstandingDelta, toPaise(nextOutstanding), `Manual balance correction: ${outstandingDelta > 0 ? '+' : ''}${fromPaise(outstandingDelta)}`);
+    }
+    if (advanceDelta !== 0) {
+      db.prepare(`INSERT INTO ledger_entries (customer_id, entry_type, amount_paise, balance_after_paise, reference_type, notes)
+        VALUES (?, 'advance_adjustment', ?, ?, 'customer', ?)`)
+        .run(id, advanceDelta, toPaise(nextOutstanding), `Manual advance correction: ${advanceDelta > 0 ? '+' : ''}${fromPaise(advanceDelta)}`);
+    }
+    return getCustomer(id);
+  })();
 }
 
 export function setCustomerActive(id, active) {
