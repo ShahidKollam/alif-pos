@@ -231,6 +231,15 @@ input[type=number] { -moz-appearance: textfield; }
   outline: 2px solid #1e3a8a !important;
   outline-offset: 1px;
 }
+.billing-page button:focus {
+  border-color: #1e3a8a !important;
+  box-shadow: 0 0 0 3px rgba(30, 58, 138, 0.34) !important;
+  outline: 2px solid #1e3a8a !important;
+  outline-offset: 1px;
+}
+.billing-page .btn-primary:focus {
+  background-color: var(--color-primary) !important;
+}
 .billing-page .pos-table tbody tr:focus-within td {
   background: #dbeafe !important;
   border-top-color: #1e3a8a;

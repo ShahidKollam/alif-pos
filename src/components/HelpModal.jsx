@@ -6,6 +6,7 @@ const globalShortcuts = [
   { key: 'F2', desc: 'Products page + Add product' },
   { key: 'F3', desc: 'Add customer (Billing or Customers)' },
   { key: 'F4', desc: 'New tab → Bill no. (search/recall saved bill)' },
+  { key: 'F7', desc: 'Preview current bill (Billing)' },
   { key: 'F8', desc: 'Billing / New bill tab → focus Customer' },
   { key: 'F9', desc: 'Customers → Receive payment (pick customer + amount)' },
   { key: 'F11', desc: 'Full screen on / off' },
@@ -22,7 +23,7 @@ const globalShortcuts = [
 const billingShortcuts = [
   { key: 'W / R', desc: 'Wholesale / Retail (when W/R focused)' },
   { key: 'Tab', desc: 'Customer → W/R → products → Bill summary fields' },
-  { key: '↑ ↓', desc: 'Customer / product lists; in Bill summary move field to field' },
+  { key: '↑ ↓', desc: 'Navigate lists, summary fields, and summary actions (Save / Preview / WhatsApp / Print)' },
   { key: '← →', desc: 'In Bill summary: switch Discount ₹/% or Pay by Cash/UPI/Both' },
   { key: 'C / U / B', desc: 'Pay by Cash / UPI / Both (when Pay by focused)' },
   { key: 'Enter', desc: 'Select dropdown item / next field' },
