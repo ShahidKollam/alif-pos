@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { Save, MessageCircle, Printer, Eye } from 'lucide-react';
 import { formatINR } from '../utils/money';
 
@@ -37,6 +38,14 @@ export default function BillSummaryPanel({
 
   const payMethod = tab.payMethod || 'cash';
   const discountType = tab.discountType || 'amount';
+  const actionRefs = useRef([]);
+
+  function onActionKeyDown(event, index) {
+    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+    event.preventDefault();
+    const next = event.key === 'ArrowUp' ? Math.max(0, index - 1) : Math.min(3, index + 1);
+    actionRefs.current[next]?.focus();
+  }
 
   function setPayMethod(id) {
     if (id === 'both') {
@@ -269,35 +278,43 @@ export default function BillSummaryPanel({
       </div>
       <div className="p-3 border-t border-[#cbd5e1] space-y-2 bg-[#f8fafc]">
         <button
+          ref={(el) => { actionRefs.current[0] = el; }}
           type="button"
           className="btn btn-primary w-full py-2.5"
           onClick={onSave}
           disabled={saving || !hasItems}
+          onKeyDown={(e) => onActionKeyDown(e, 0)}
         >
           <Save size={15} /> {tab.savedInvoiceId ? 'Update Bill' : 'Save Bill'}
         </button>
         <button
+          ref={(el) => { actionRefs.current[1] = el; }}
           type="button"
           className="btn btn-ghost w-full"
           onClick={onPreview}
           disabled={!hasItems}
           title="Preview bill before print or WhatsApp"
+          onKeyDown={(e) => onActionKeyDown(e, 1)}
         >
           <Eye size={15} /> Preview Bill
         </button>
         <button
+          ref={(el) => { actionRefs.current[2] = el; }}
           type="button"
           className="btn btn-ghost w-full"
           onClick={onWhatsApp}
           disabled={!hasItems}
+          onKeyDown={(e) => onActionKeyDown(e, 2)}
         >
           <MessageCircle size={15} /> WhatsApp Bill
         </button>
         <button
+          ref={(el) => { actionRefs.current[3] = el; }}
           type="button"
           className="btn btn-ghost w-full"
           disabled={!hasItems}
           onClick={onPrint}
+          onKeyDown={(e) => onActionKeyDown(e, 3)}
         >
           <Printer size={15} /> Print Bill
         </button>

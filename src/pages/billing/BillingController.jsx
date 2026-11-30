@@ -130,6 +130,11 @@ export default function Billing({ showToast }) {
         e.preventDefault();
         addTab({ focus: 'billNo' });
       }
+      if (e.key === 'F7' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        if (filledItems.length) setPreviewOpen(true);
+        else showToast('Add at least one product to preview the bill', 'error');
+      }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); window.dispatchEvent(new CustomEvent('alif:save-bill')); }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'w') {
         e.preventDefault();

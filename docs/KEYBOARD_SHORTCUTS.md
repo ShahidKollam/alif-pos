@@ -10,6 +10,7 @@ Reference for cashiers and for the in-app Help window (**F1**).
 | **F2** | Go to Products and open **Add product** |
 | **F3** | Open **Add customer** (Billing page modal, or Customers page) |
 | **F4** | New tab → focus **Bill no.** (search/recall saved bill) |
+| **F7** | Preview the current bill on Billing |
 | **F8** | Go to Billing / new bill tab with cursor on **Customer** |
 | **F9** | Go to **Customers** and open **Receive payment** |
 | **F11** | Toggle full screen |
@@ -39,6 +40,7 @@ Reference for cashiers and for the in-app Help window (**F1**).
 | **↑ / ↓** | Move between product rows (when product dropdown is closed); or navigate product suggestions / verify checkboxes |
 | **Enter** on product | Pick highlighted product (skips items already on the bill) |
 | **Enter** on qty | Move to product name on the next row |
+| **↑ / ↓** on summary actions | Move between Save, Preview, WhatsApp, and Print |
 | **Alt+V** | Focus the first item’s verification tick; use **↑ / ↓** to move between ticks |
 | **Delete** / row trash | Remove a line |
 
