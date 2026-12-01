@@ -13,6 +13,7 @@ Reference for cashiers and for the in-app Help window (**F1**).
 | **F7** | Preview the current bill on Billing |
 | **F8** | Go to Billing / new bill tab with cursor on **Customer** |
 | **F9** | Go to **Customers** and open **Receive payment** |
+| **F10** | Open the rate calculator from a Billing rate field |
 | **F11** | Toggle full screen |
 | **Ctrl+S** / **Cmd+S** | Save or update the current bill (Billing) |
 | **Ctrl+T** / **Cmd+T** | New bill tab with cursor on **Customer** |

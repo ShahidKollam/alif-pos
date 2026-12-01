@@ -21,6 +21,7 @@ import BillingTabs from './components/BillingTabs';
 import AddCustomerModal from './components/AddCustomerModal';
 import ReturnModal from './components/ReturnModal';
 import BillPreviewModal from './components/BillPreviewModal';
+import RateCalculatorModal from './components/RateCalculatorModal';
 import { buildWhatsAppText as buildBillText, printBillHtml } from './utils/billPrintTemplate';
 
 export default function Billing({ showToast }) {
@@ -45,6 +46,8 @@ export default function Billing({ showToast }) {
   const [ppMap, setPpMap] = useState({});
   const [returnOpen, setReturnOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [calcOpen, setCalcOpen] = useState(false);
+  const [calcRowKey, setCalcRowKey] = useState(null);
   const suggestionsRef = useRef([]);
   const highlightRef = useRef(-1);
   const listBoxRef = useRef(null);
@@ -622,9 +625,45 @@ export default function Billing({ showToast }) {
     requestAnimationFrame(() => { productInputRefs.current[next.rowKey]?.focus(); });
   }
 
+  function openRateCalculator(row) {
+    if (!row?.productId) return;
+    setCalcRowKey(row.rowKey);
+    setCalcOpen(true);
+  }
+
+  function applyCalculatorRate(value) {
+    if (!calcRowKey) return;
+    const key = calcRowKey;
+    const row = tab.items.find((r) => r.rowKey === key);
+    updateRow(key, {
+      rateOverride: value,
+      hasPersonalPrice: row?.hasPersonalPrice,
+    });
+    setCalcOpen(false);
+    setCalcRowKey(null);
+    requestAnimationFrame(() => {
+      rateInputRefs.current[key]?.focus();
+      rateInputRefs.current[key]?.select?.();
+    });
+  }
+
+  function closeRateCalculator() {
+    const key = calcRowKey;
+    setCalcOpen(false);
+    setCalcRowKey(null);
+    if (key) {
+      requestAnimationFrame(() => rateInputRefs.current[key]?.focus());
+    }
+  }
+
   function onRateKey(e, row, idx) {
     // Personal price add/update is managed on Customers (not on billing).
     // Yellow PP rate still applies from map; Enter/Tab only advances the row.
+    if (e.key === 'F10') {
+      e.preventDefault();
+      openRateCalculator(row);
+      return;
+    }
     if (e.key === 'Enter' || e.key === 'Tab') {
       e.preventDefault();
       advanceFromRateRow(idx);
@@ -798,22 +837,24 @@ export default function Billing({ showToast }) {
                       <td className="text-right num">
                         {row.productId ? (
                           <div className="flex flex-col items-end gap-0.5 py-0.5">
-                            <input
-                              ref={(el) => { if (el) rateInputRefs.current[row.rowKey] = el; }}
-                              type="number"
-                              min="0"
-                              step="0.01"
-                              value={row.rateOverride !== '' && row.rateOverride != null ? row.rateOverride : rateOf(row)}
-                              onChange={(e) => updateRow(row.rowKey, {
-                                rateOverride: e.target.value,
-                                hasPersonalPrice: row.hasPersonalPrice
-                              })}
-                              onKeyDown={(e) => onRateKey(e, row, idx)}
-                              className={row.hasPersonalPrice
-                                ? 'w-24 text-right rounded px-1.5 py-0.5 font-semibold text-black outline-none border border-amber-200 bg-amber-100'
-                                : 'w-24 text-right bg-transparent border-0 outline-none font-semibold text-black py-0.5'}
-                              title={row.hasPersonalPrice ? 'Personal price (editable)' : 'Rate'}
-                            />
+                            <div className="flex items-center justify-end gap-0.5">
+                              <input
+                                ref={(el) => { if (el) rateInputRefs.current[row.rowKey] = el; }}
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                value={row.rateOverride !== '' && row.rateOverride != null ? row.rateOverride : rateOf(row)}
+                                onChange={(e) => updateRow(row.rowKey, {
+                                  rateOverride: e.target.value,
+                                  hasPersonalPrice: row.hasPersonalPrice
+                                })}
+                                onKeyDown={(e) => onRateKey(e, row, idx)}
+                                className={row.hasPersonalPrice
+                                  ? 'w-20 text-right rounded px-1.5 py-0.5 font-semibold text-black outline-none border border-amber-200 bg-amber-100'
+                                  : 'w-20 text-right bg-transparent border-0 outline-none font-semibold text-black py-0.5'}
+                                title={row.hasPersonalPrice ? 'Personal price (editable) · F10 calculator' : 'Rate · F10 calculator'}
+                              />
+                            </div>
                             {row.hasPersonalPrice ? (
                               <span className="text-[10px] text-slate-400 tabular-nums leading-none" title="List rate (W/R)">
                                 {formatINR(tab.billMode === 'retail' ? row.retailPrice : row.wholesalePrice)}
@@ -894,6 +935,28 @@ export default function Billing({ showToast }) {
         onChangePhone={setAddCustPhone}
         onClose={() => setAddCustOpen(false)}
         onSave={saveNewCustomer}
+      />
+
+      <RateCalculatorModal
+        open={calcOpen}
+        productName={
+          calcRowKey
+            ? (tab.items.find((r) => r.rowKey === calcRowKey)?.productName || '')
+            : ''
+        }
+        initialValue={
+          calcRowKey
+            ? (() => {
+                const row = tab.items.find((r) => r.rowKey === calcRowKey);
+                if (!row) return 0;
+                return row.rateOverride !== '' && row.rateOverride != null
+                  ? row.rateOverride
+                  : rateOf(row);
+              })()
+            : 0
+        }
+        onApply={applyCalculatorRate}
+        onClose={closeRateCalculator}
       />
     </div>
   );

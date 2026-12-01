@@ -9,6 +9,7 @@ const globalShortcuts = [
   { key: 'F7', desc: 'Preview current bill (Billing)' },
   { key: 'F8', desc: 'Billing / New bill tab → focus Customer' },
   { key: 'F9', desc: 'Customers → Receive payment (pick customer + amount)' },
+  { key: 'F10', desc: 'Open rate calculator (Billing rate field)' },
   { key: 'F11', desc: 'Full screen on / off' },
   { key: 'Ctrl+S', desc: 'Save / update current bill' },
   { key: 'Ctrl+P', desc: 'Print current bill (must be saved first)' },

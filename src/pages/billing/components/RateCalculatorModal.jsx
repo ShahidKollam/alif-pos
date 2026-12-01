@@ -162,10 +162,10 @@ export default function RateCalculatorModal({
   if (!open) return null;
 
   const btn =
-    'h-11 rounded-lg font-semibold text-sm transition-colors select-none active:scale-[0.98]';
-  const numBtn = `${btn} bg-white border border-slate-200 text-black hover:bg-slate-50`;
-  const opBtn = `${btn} bg-slate-100 border border-slate-200 text-slate-800 hover:bg-slate-200`;
-  const fnBtn = `${btn} bg-slate-50 border border-slate-200 text-slate-600 hover:bg-slate-100`;
+    'h-[52px] min-h-[52px] rounded-lg font-bold text-lg transition-colors select-none active:scale-[0.98]';
+  const numBtn = `${btn} bg-white border border-slate-300 text-black hover:bg-slate-50`;
+  const opBtn = `${btn} bg-slate-100 border border-slate-300 text-slate-900 hover:bg-slate-200 text-xl`;
+  const fnBtn = `${btn} bg-slate-50 border border-slate-300 text-slate-700 hover:bg-slate-100`;
 
   const keys = [
     [
@@ -190,7 +190,7 @@ export default function RateCalculatorModal({
       { label: '1', action: () => inputDigit('1'), className: numBtn },
       { label: '2', action: () => inputDigit('2'), className: numBtn },
       { label: '3', action: () => inputDigit('3'), className: numBtn },
-      { label: '=', action: equals, className: `${btn} bg-[#0b1220] text-white hover:bg-slate-800 border border-[#0b1220]` },
+      { label: '=', action: equals, className: `${btn} bg-blue-700 !text-white hover:bg-blue-800 border border-blue-800 text-xl shadow-sm` },
     ],
     [
       { label: '0', action: () => inputDigit('0'), className: `${numBtn} col-span-2`, span: 2 },
@@ -207,7 +207,7 @@ export default function RateCalculatorModal({
       aria-labelledby="rate-calc-title"
       onMouseDown={(e) => { if (e.target === e.currentTarget) onClose?.(); }}
     >
-      <div className="bg-white rounded-xl shadow-xl border border-slate-200 w-full max-w-[320px] overflow-hidden">
+      <div className="bg-white rounded-xl shadow-xl border border-slate-200 w-full max-w-[360px] overflow-hidden">
         <div className="px-4 py-3 border-b border-slate-100 bg-slate-50 flex items-start justify-between gap-2">
           <div className="min-w-0">
             <div id="rate-calc-title" className="text-sm font-bold text-black flex items-center gap-1.5">
@@ -233,7 +233,7 @@ export default function RateCalculatorModal({
             <div className="text-[10px] uppercase tracking-wide text-slate-400 font-semibold mb-0.5">
               {op && prev != null ? `${prev} ${op === '*' ? '×' : op === '/' ? '÷' : op}` : 'Value'}
             </div>
-            <div className="text-2xl font-bold tabular-nums text-black tracking-tight break-all leading-none">
+            <div className="text-3xl font-bold tabular-nums text-black tracking-tight break-all leading-none">
               {display}
             </div>
           </div>
