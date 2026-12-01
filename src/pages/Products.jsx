@@ -4,7 +4,7 @@ import PageToolbar from '../components/PageToolbar';
 import { api } from '../utils/api';
 import { formatINR } from '../utils/money';
 
-const empty = { name: '', productCode: '', category: '', unit: 'piece', purchaseCost: '', wholesalePrice: '', retailPrice: '', mrp: '', openingStock: '', minStockLevel: '' };
+const empty = { name: '', productCode: '', category: 'General', unit: 'piece', purchaseCost: '', wholesalePrice: '', retailPrice: '', mrp: '', openingStock: 0, minStockLevel: 0 };
 
 export default function Products({ showToast }) {
   const [products, setProducts] = useState([]);
