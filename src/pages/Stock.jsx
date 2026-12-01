@@ -15,6 +15,14 @@ export default function Stock({ showToast }) {
     catch (e) { showToast(e.message, 'error'); }
   }, [search, lowOnly, showToast]);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    if (!adjust) return undefined;
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape') { event.preventDefault(); setAdjust(null); }
+    };
+    window.addEventListener('keydown', closeOnEscape, true);
+    return () => window.removeEventListener('keydown', closeOnEscape, true);
+  }, [adjust]);
 
   const doAdjust = async () => {
     try {

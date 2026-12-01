@@ -53,6 +53,14 @@ export default function Sales({ showToast }) {
   useEffect(() => {
     customerListRef.current?.querySelector(`[data-customer-index="${customerHighlight}"]`)?.scrollIntoView({ block: 'nearest' });
   }, [customerHighlight]);
+  useEffect(() => {
+    if (!detail) return undefined;
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape') { event.preventDefault(); setDetail(null); }
+    };
+    window.addEventListener('keydown', closeOnEscape, true);
+    return () => window.removeEventListener('keydown', closeOnEscape, true);
+  }, [detail]);
 
   const open = async (id) => {
     try {

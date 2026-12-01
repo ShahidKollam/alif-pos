@@ -61,6 +61,17 @@ export default function Customers({ showToast }) {
     window.addEventListener('alif:open-receive-payment', openPayEvt);
     return () => window.removeEventListener('alif:open-receive-payment', openPayEvt);
   }, []);
+  useEffect(() => {
+    if (!modal && !payOpen) return undefined;
+    const closeOnEscape = (event) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      setModal(null);
+      setPayOpen(false);
+    };
+    window.addEventListener('keydown', closeOnEscape, true);
+    return () => window.removeEventListener('keydown', closeOnEscape, true);
+  }, [modal, payOpen]);
 
   // Alt+P — personal prices for the first customer in the current list (or selected search hit)
   useEffect(() => {

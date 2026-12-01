@@ -24,6 +24,8 @@ import BillPreviewModal from './components/BillPreviewModal';
 import RateCalculatorModal from './components/RateCalculatorModal';
 import { buildWhatsAppText as buildBillText, printBillHtml } from './utils/billPrintTemplate';
 
+const unitLabels = { piece: 'PCS', box: 'Box', packet: 'Packet', kg: 'KG', gram: 'GM', litre: 'L', ml: 'ML', bottle: 'Bottle', dozen: 'Dozen', meter: 'MTR' };
+
 export default function Billing({ showToast }) {
   const initial = useRef(null);
   if (!initial.current) initial.current = initFromStorage();
@@ -235,7 +237,7 @@ export default function Billing({ showToast }) {
     const existing = tabs.find((x) => x.savedInvoiceId === inv.id);
     if (existing) { setActiveId(existing.id); showToast(`Opened ${inv.invoiceNumber}`, 'success'); return; }
     const items = (inv.items || []).map((it) => ({
-      rowKey: nextRowKey(), productId: it.productId, productName: it.productName || '', category: (it.category && String(it.category).trim()) || null, stock: null,
+      rowKey: nextRowKey(), productId: it.productId, productName: it.productName || '', category: (it.category && String(it.category).trim()) || null, unit: it.unit || null, stock: null,
       wholesalePrice: it.wholesalePrice || 0, retailPrice: it.retailPrice || 0, mrp: it.mrp || 0, quantity: it.quantity,
       rateOverride: it.unitPrice != null ? String(it.unitPrice) : '', verified: !!it.verified, hasPersonalPrice: false
     }));
@@ -373,7 +375,7 @@ export default function Billing({ showToast }) {
     const pp = ppMap[product.id] ?? ppMap[String(product.id)];
     const hasPP = pp != null && !Number.isNaN(Number(pp));
     const items = tab.items.map((r) => r.rowKey === rowKey ? {
-      ...r, productId: product.id, productName: product.name, category: (product.category && String(product.category).trim()) || null,
+      ...r, productId: product.id, productName: product.name, category: (product.category && String(product.category).trim()) || null, unit: product.unit || null,
       stock: product.currentStock, wholesalePrice: product.wholesalePrice, retailPrice: product.retailPrice, mrp: product.mrp,
       quantity: r.quantity === '' || r.quantity == null ? 1 : r.quantity,
       rateOverride: hasPP ? String(pp) : '',
@@ -783,6 +785,7 @@ export default function Billing({ showToast }) {
                 <th className="text-center" style={{ width: 36 }}>#</th>
                 <th>Product</th>
                 <th style={{ width: 100 }}>Category</th>
+                <th className="text-center" style={{ width: 64 }}>Unit</th>
                 <th className="text-center" style={{ width: 72 }}>Qty</th>
                 <th className="text-center" style={{ width: 36 }} title="Verified">✓</th>
                 <th className="text-right num" style={{ width: 100 }}>Rate (₹)</th>
@@ -801,7 +804,7 @@ export default function Billing({ showToast }) {
                         <input ref={(el) => { if (el) productInputRefs.current[row.rowKey] = el; }}
                           className="w-full bg-transparent border-0 outline-none font-bold text-black text-[13.5px] py-0.5 px-0" placeholder="Type product name…"
                           value={activeRowKey === row.rowKey && showSug ? rowQuery : row.productName || ''}
-                          onChange={(e) => { const v = e.target.value; setActiveRowKey(row.rowKey); setRowQuery(v); setShowSug(v.trim().length > 0); placeDropdown(row.rowKey); if (v.trim().length > 0) window.dispatchEvent(new CustomEvent('alif:collapse-sidebar')); if (row.productId) updateRow(row.rowKey, { productId: null, productName: v, stock: null }); else updateRow(row.rowKey, { productName: v }); }}
+                          onChange={(e) => { const v = e.target.value; setActiveRowKey(row.rowKey); setRowQuery(v); setShowSug(v.trim().length > 0); placeDropdown(row.rowKey); if (v.trim().length > 0) window.dispatchEvent(new CustomEvent('alif:collapse-sidebar')); if (row.productId) updateRow(row.rowKey, { productId: null, productName: v, unit: null, stock: null }); else updateRow(row.rowKey, { productName: v }); }}
                           onFocus={() => { setActiveRowKey(row.rowKey); setRowQuery(row.productName || ''); setShowSug(false); setSuggestions([]); }}
                           onBlur={() => setTimeout(() => setShowSug(false), 160)}
                           onKeyDown={(e) => { onProductKey(e, row); if (!showSug) onRowNavKey(e, idx); }} />
@@ -826,6 +829,7 @@ export default function Billing({ showToast }) {
                         )}
                       </td>
                       <td className="text-xs text-slate-600">{row.productId ? ((row.category && String(row.category).trim()) || 'General') : '—'}</td>
+                      <td className="text-center text-xs text-slate-600">{row.productId ? (unitLabels[row.unit] || row.unit || '—') : '—'}</td>
                       <td className="text-center">
                         <input ref={(el) => { if (el) qtyInputRefs.current[row.rowKey] = el; }} type="number" min="0" step="1" disabled={!row.productId} value={row.quantity}
                           onChange={(e) => updateRow(row.rowKey, { quantity: e.target.value })} onKeyDown={(e) => onQtyKey(e, row, idx)}
