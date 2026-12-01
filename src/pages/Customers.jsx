@@ -19,7 +19,7 @@ export default function Customers({ showToast }) {
   const [payAmount, setPayAmount] = useState('');
   const [payNotes, setPayNotes] = useState('');
   const [payBusy, setPayBusy] = useState(false);
-  const [ppCustomer, setPpCustomer] = useState(null);
+  const [ppCustomer, setPpCustomer] = useState(null); // personal prices modal
   const searchInputRef = useRef(null);
 
   const load = useCallback(async () => {
@@ -85,11 +85,19 @@ export default function Customers({ showToast }) {
     return () => window.removeEventListener('keydown', closeOnEscape, true);
   }, [modal, payOpen]);
 
+  // Alt+P — personal prices for the first customer in the current list (or selected search hit)
   useEffect(() => {
     const onKey = (e) => {
       if (!(e.altKey && e.key.toLowerCase() === 'p')) return;
       e.preventDefault();
-      if (list.length >= 1) { setPpCustomer(list[0]); return; }
+      if (list.length === 1) {
+        setPpCustomer(list[0]);
+        return;
+      }
+      if (list.length > 0) {
+        setPpCustomer(list[0]);
+        return;
+      }
       showToast('Select a customer first', 'error');
     };
     window.addEventListener('keydown', onKey);
@@ -119,20 +127,23 @@ export default function Customers({ showToast }) {
     <div className="flex flex-col h-full">
       <PageToolbar title="Customers" search={search} onSearchChange={setSearch} searchPlaceholder="Search name or phone…" searchInputRef={searchInputRef}>
         <button type="button" className="btn btn-ghost" onClick={() => openPay(null)}><Banknote size={15} /> Receive payment</button>
-        <button type="button" className="btn btn-primary" onClick={() => { setForm(empty); setModal('add'); }}><Plus size={15} /> Add Customer</button>
+        <button type="button" className="btn btn-primary ml-auto" onClick={() => { setForm(empty); setModal('add'); }}><Plus size={15} /> Add</button>
       </PageToolbar>
-
-      <div className="flex-1 overflow-auto p-4">
-        <div className="table-card"><table className="data">
-          <thead><tr><th>Name</th><th>Phone</th><th>Address</th><th className="text-right">Old Balance</th><th className="text-right">Advance</th><th className="text-center w-28">Actions</th></tr></thead>
+      <div className="flex-1 overflow-auto px-4 py-3">
+        <div className="pos-table-wrap"><table className="pos-table">
+          <thead><tr>
+            <th className="text-center" style={{ width: 40 }}>#</th><th>Name</th><th>Phone</th>
+            <th className="text-right num">Old Balance</th><th className="text-right num">Advance</th>
+            <th className="text-center" style={{ width: 140 }}>Actions</th>
+          </tr></thead>
           <tbody>
-            {list.map((c) => (
+            {list.map((c, idx) => (
               <tr key={c.id}>
-                <td className="font-medium">{c.name}</td>
-                <td className="text-slate-500">{c.phone || '—'}</td>
-                <td className="text-slate-500 max-w-[200px] truncate">{c.address || '—'}</td>
-                <td className="text-right tabular-nums font-medium text-amber-700">{formatINR(c.outstanding)}</td>
-                <td className="text-right tabular-nums text-emerald-700">{formatINR(c.advance)}</td>
+                <td className="text-center text-slate-500 font-medium">{idx + 1}</td>
+                <td className="font-medium text-black">{c.name}</td>
+                <td>{c.phone || '—'}</td>
+                <td className={`text-right num font-medium ${c.outstanding > 0 ? 'text-amber-700' : ''}`}>{formatINR(c.outstanding)}</td>
+                <td className="text-right num text-emerald-700">{formatINR(c.advance)}</td>
                 <td className="text-center">
                   <div className="inline-flex items-center justify-center gap-1">
                     <button type="button" className="p-1.5 text-slate-400 hover:text-amber-700 rounded-lg hover:bg-amber-50" title="Personal prices (Alt+P)" onClick={() => setPpCustomer(c)}><Tag size={15} /></button>
