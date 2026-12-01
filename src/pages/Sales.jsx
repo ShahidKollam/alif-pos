@@ -15,6 +15,7 @@ export default function Sales({ showToast }) {
   const [showCustomers, setShowCustomers] = useState(false);
   const [customerHighlight, setCustomerHighlight] = useState(0);
   const customerListRef = useRef(null);
+  const customerSearchRef = useRef(null);
   const [search, setSearch] = useState('');
   const [mode, setMode] = useState('');
   const [detail, setDetail] = useState(null);
@@ -62,6 +63,17 @@ export default function Sales({ showToast }) {
     return () => window.removeEventListener('keydown', closeOnEscape, true);
   }, [detail]);
 
+  useEffect(() => {
+    const focusSearch = () => {
+      requestAnimationFrame(() => {
+        customerSearchRef.current?.focus();
+        customerSearchRef.current?.select?.();
+      });
+    };
+    window.addEventListener('alif:focus-sales-customer-search', focusSearch);
+    return () => window.removeEventListener('alif:focus-sales-customer-search', focusSearch);
+  }, []);
+
   const open = async (id) => {
     try {
       setDetail({ ...(await api.invoices.get(id)), productSearch: search.trim() });
@@ -92,6 +104,7 @@ export default function Sales({ showToast }) {
         <h1>Sales History</h1>
         <div className="search-field relative" style={{ maxWidth: 220, flex: '1 1 160px' }}>
           <input
+            ref={customerSearchRef}
             value={customerSearch}
             onChange={(e) => { setCustomerSearch(e.target.value); setCustomerId(null); setShowCustomers(true); setCustomerHighlight(0); }}
             onFocus={() => { setShowCustomers(true); setCustomerHighlight(0); }}
