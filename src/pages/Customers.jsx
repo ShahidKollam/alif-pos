@@ -119,23 +119,20 @@ export default function Customers({ showToast }) {
     <div className="flex flex-col h-full">
       <PageToolbar title="Customers" search={search} onSearchChange={setSearch} searchPlaceholder="Search name or phone…" searchInputRef={searchInputRef}>
         <button type="button" className="btn btn-ghost" onClick={() => openPay(null)}><Banknote size={15} /> Receive payment</button>
-        <button type="button" className="btn btn-primary ml-auto" onClick={() => { setForm(empty); setModal('add'); }}><Plus size={15} /> Add</button>
+        <button type="button" className="btn btn-primary" onClick={() => { setForm(empty); setModal('add'); }}><Plus size={15} /> Add Customer</button>
       </PageToolbar>
-      <div className="flex-1 overflow-auto px-4 py-3">
-        <div className="pos-table-wrap"><table className="pos-table">
-          <thead><tr>
-            <th className="text-center" style={{ width: 40 }}>#</th><th>Name</th><th>Phone</th>
-            <th className="text-right num">Old Balance</th><th className="text-right num">Advance</th>
-            <th className="text-center" style={{ width: 140 }}>Actions</th>
-          </tr></thead>
+
+      <div className="flex-1 overflow-auto p-4">
+        <div className="table-card"><table className="data">
+          <thead><tr><th>Name</th><th>Phone</th><th>Address</th><th className="text-right">Old Balance</th><th className="text-right">Advance</th><th className="text-center w-28">Actions</th></tr></thead>
           <tbody>
-            {list.map((c, idx) => (
+            {list.map((c) => (
               <tr key={c.id}>
-                <td className="text-center text-slate-500 font-medium">{idx + 1}</td>
-                <td className="font-medium text-black">{c.name}</td>
-                <td>{c.phone || '—'}</td>
-                <td className={`text-right num font-medium ${c.outstanding > 0 ? 'text-amber-700' : ''}`}>{formatINR(c.outstanding)}</td>
-                <td className="text-right num text-emerald-700">{formatINR(c.advance)}</td>
+                <td className="font-medium">{c.name}</td>
+                <td className="text-slate-500">{c.phone || '—'}</td>
+                <td className="text-slate-500 max-w-[200px] truncate">{c.address || '—'}</td>
+                <td className="text-right tabular-nums font-medium text-amber-700">{formatINR(c.outstanding)}</td>
+                <td className="text-right tabular-nums text-emerald-700">{formatINR(c.advance)}</td>
                 <td className="text-center">
                   <div className="inline-flex items-center justify-center gap-1">
                     <button type="button" className="p-1.5 text-slate-400 hover:text-amber-700 rounded-lg hover:bg-amber-50" title="Personal prices (Alt+P)" onClick={() => setPpCustomer(c)}><Tag size={15} /></button>
@@ -161,14 +158,14 @@ export default function Customers({ showToast }) {
               {modal === 'add' && (<>
                 <div><label className="text-xs text-slate-500">Opening Old Balance ₹</label><input type="number" className="field mt-1" value={form.outstanding} onChange={(e) => setForm({ ...form, outstanding: e.target.value })} /></div>
                 <div><label className="text-xs text-slate-500">Opening advance ₹</label><input type="number" className="field mt-1" value={form.advance} onChange={(e) => setForm({ ...form, advance: e.target.value })} /></div>
-              />)}
+              </>)}
               {modal !== 'add' && (<>
                 <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
                   <strong>Payment data warning:</strong> changing balances is a manual correction. The adjustment will be recorded in this customer's ledger.
                 </div>
                 <div><label className="text-xs text-slate-500">Old Balance ₹</label><input type="number" min="0" className="field mt-1" value={form.outstanding} onChange={(e) => setForm({ ...form, outstanding: e.target.value })} /></div>
                 <div><label className="text-xs text-slate-500">Advance Balance ₹</label><input type="number" min="0" className="field mt-1" value={form.advance} onChange={(e) => setForm({ ...form, advance: e.target.value })} /></div>
-              />)}
+              </>)}
             </div>
             <div className="px-5 py-3 bg-slate-50 border-t flex justify-end gap-2">
               <button type="button" className="btn btn-ghost" onClick={() => setModal(null)}>Cancel</button>
