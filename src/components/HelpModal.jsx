@@ -5,29 +5,29 @@ const globalShortcuts = [
   { key: 'F1', desc: 'Help (this window)' },
   { key: 'F2', desc: 'Products page + Add product' },
   { key: 'F3', desc: 'Add customer (Billing or Customers)' },
-  { key: 'F4', desc: 'New tab \u2192 Bill no. (search/recall saved bill)' },
+  { key: 'F4', desc: 'New tab - Bill no. (search/recall saved bill)' },
   { key: 'F7', desc: 'Preview current bill (Billing)' },
-  { key: 'F8', desc: 'Billing / New bill tab \u2192 focus Customer' },
-  { key: 'F9', desc: 'Customers \u2192 Receive payment (pick customer + amount)' },
+  { key: 'F8', desc: 'Billing / New bill tab - focus Customer' },
+  { key: 'F9', desc: 'Customers - Receive payment' },
   { key: 'F10', desc: 'Open rate calculator (Billing rate field)' },
   { key: 'F11', desc: 'Full screen on / off' },
   { key: 'Ctrl+S', desc: 'Save / update current bill' },
   { key: 'Ctrl+P', desc: 'Print current bill (must be saved first)' },
-  { key: 'Ctrl+L', desc: 'Customers page \u2192 focus search (name or phone)' },
-  { key: 'Ctrl+T', desc: 'New bill tab \u2192 focus Customer' },
+  { key: 'Ctrl+L', desc: 'Customers page - focus search (name or phone)' },
+  { key: 'Ctrl+T', desc: 'New bill tab - focus Customer' },
   { key: 'Ctrl+W', desc: 'Close current bill tab' },
   { key: 'Alt+W', desc: 'WhatsApp current bill (must be saved first)' },
   { key: 'Alt+0', desc: 'Products + open Add product' },
   { key: 'Alt+1', desc: 'Open last saved bill (tab or new)' },
-  { key: 'Alt+2', desc: 'Sales History \u2192 focus customer name / mobile search' },
+  { key: 'Alt+2', desc: 'Sales History - focus customer name / mobile search' },
   { key: 'Alt+R', desc: 'Open return from earlier bill (Billing)' },
 ];
 
 const billingShortcuts = [
   { key: 'W / R', desc: 'Wholesale / Retail (when W/R focused)' },
-  { key: 'Tab', desc: 'Customer \u2192 W/R \u2192 products \u2192 Bill summary fields' },
-  { key: '\\u2191 \\u2193', desc: 'Navigate lists, summary fields, and summary actions (Save / Preview / WhatsApp / Print)' },
-  { key: '\\u2190 \\u2192', desc: 'In Bill summary: switch Discount \\u20b9/% or Pay by Cash/UPI/Both' },
+  { key: 'Tab', desc: 'Customer - W/R - products - Bill summary fields' },
+  { key: 'Up/Down', desc: 'Navigate lists, summary fields, and summary actions' },
+  { key: 'Left/Right', desc: 'In Bill summary: switch Discount or Pay by Cash/UPI/Both' },
   { key: 'C / U / B', desc: 'Pay by Cash / UPI / Both (when Pay by focused)' },
   { key: 'Enter', desc: 'Select dropdown item / next field' },
   { key: 'Esc', desc: 'Close dropdowns and dialogs' },
@@ -35,7 +35,7 @@ const billingShortcuts = [
   { key: 'Ctrl+P', desc: 'Print Bill' },
   { key: 'Alt+W', desc: 'WhatsApp Bill' },
   { key: '/', desc: 'Focus return search (Return modal)' },
-  { key: 'Alt+V', desc: 'Focus first verification tick (Billing)' }
+  { key: 'Alt+V', desc: 'Focus first verification tick (Billing)' },
 ];
 
 function ShortcutList({ title, shortcuts }) {
@@ -83,7 +83,7 @@ export default function HelpModal({ page, onClose }) {
           />
         </div>
         <div className="px-5 py-3 border-t border-slate-100 bg-slate-50 text-xs text-slate-500">
-          Press <kbd className="px-1.5 py-0.5 rounded border border-slate-200 bg-white font-mono">Esc</kbd> or click outside to close \u00b7 <kbd className="px-1.5 py-0.5 rounded border border-slate-200 bg-white font-mono">F1</kbd> opens this help anytime
+          Press <kbd className="px-1.5 py-0.5 rounded border border-slate-200 bg-white font-mono">Esc</kbd> or click outside to close · <kbd className="px-1.5 py-0.5 rounded border border-slate-200 bg-white font-mono">F1</kbd> opens this help anytime
         </div>
       </div>
     </div>
