@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { Plus, Pencil, X, Banknote, Tag } from 'lucide-react';
 import PageToolbar from '../components/PageToolbar';
 import PersonalPricesModal from '../components/PersonalPricesModal';
@@ -19,7 +19,8 @@ export default function Customers({ showToast }) {
   const [payAmount, setPayAmount] = useState('');
   const [payNotes, setPayNotes] = useState('');
   const [payBusy, setPayBusy] = useState(false);
-  const [ppCustomer, setPpCustomer] = useState(null); // personal prices modal
+  const [ppCustomer, setPpCustomer] = useState(null);
+  const searchInputRef = useRef(null);
 
   const load = useCallback(async () => {
     try { setList(await api.customers.list({ search: search || undefined })); }
@@ -32,6 +33,17 @@ export default function Customers({ showToast }) {
     const open = () => { setForm(empty); setModal('add'); };
     window.addEventListener('alif:open-add-customer', open);
     return () => window.removeEventListener('alif:open-add-customer', open);
+  }, []);
+
+  useEffect(() => {
+    const focusSearch = () => {
+      requestAnimationFrame(() => {
+        searchInputRef.current?.focus();
+        searchInputRef.current?.select?.();
+      });
+    };
+    window.addEventListener('alif:focus-customer-search', focusSearch);
+    return () => window.removeEventListener('alif:focus-customer-search', focusSearch);
   }, []);
 
   const save = async () => {
@@ -73,19 +85,11 @@ export default function Customers({ showToast }) {
     return () => window.removeEventListener('keydown', closeOnEscape, true);
   }, [modal, payOpen]);
 
-  // Alt+P — personal prices for the first customer in the current list (or selected search hit)
   useEffect(() => {
     const onKey = (e) => {
       if (!(e.altKey && e.key.toLowerCase() === 'p')) return;
       e.preventDefault();
-      if (list.length === 1) {
-        setPpCustomer(list[0]);
-        return;
-      }
-      if (list.length > 0) {
-        setPpCustomer(list[0]);
-        return;
-      }
+      if (list.length >= 1) { setPpCustomer(list[0]); return; }
       showToast('Select a customer first', 'error');
     };
     window.addEventListener('keydown', onKey);
@@ -113,7 +117,7 @@ export default function Customers({ showToast }) {
 
   return (
     <div className="flex flex-col h-full">
-      <PageToolbar title="Customers" search={search} onSearchChange={setSearch} searchPlaceholder="Search name or phone…">
+      <PageToolbar title="Customers" search={search} onSearchChange={setSearch} searchPlaceholder="Search name or phone…" searchInputRef={searchInputRef}>
         <button type="button" className="btn btn-ghost" onClick={() => openPay(null)}><Banknote size={15} /> Receive payment</button>
         <button type="button" className="btn btn-primary ml-auto" onClick={() => { setForm(empty); setModal('add'); }}><Plus size={15} /> Add</button>
       </PageToolbar>
@@ -157,14 +161,14 @@ export default function Customers({ showToast }) {
               {modal === 'add' && (<>
                 <div><label className="text-xs text-slate-500">Opening Old Balance ₹</label><input type="number" className="field mt-1" value={form.outstanding} onChange={(e) => setForm({ ...form, outstanding: e.target.value })} /></div>
                 <div><label className="text-xs text-slate-500">Opening advance ₹</label><input type="number" className="field mt-1" value={form.advance} onChange={(e) => setForm({ ...form, advance: e.target.value })} /></div>
-              </>)}
+              />)}
               {modal !== 'add' && (<>
                 <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-                  <strong>Payment data warning:</strong> changing balances is a manual correction. The adjustment will be recorded in this customer’s ledger.
+                  <strong>Payment data warning:</strong> changing balances is a manual correction. The adjustment will be recorded in this customer's ledger.
                 </div>
                 <div><label className="text-xs text-slate-500">Old Balance ₹</label><input type="number" min="0" className="field mt-1" value={form.outstanding} onChange={(e) => setForm({ ...form, outstanding: e.target.value })} /></div>
                 <div><label className="text-xs text-slate-500">Advance Balance ₹</label><input type="number" min="0" className="field mt-1" value={form.advance} onChange={(e) => setForm({ ...form, advance: e.target.value })} /></div>
-              </>)}
+              />)}
             </div>
             <div className="px-5 py-3 bg-slate-50 border-t flex justify-end gap-2">
               <button type="button" className="btn btn-ghost" onClick={() => setModal(null)}>Cancel</button>
