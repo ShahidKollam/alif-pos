@@ -16,11 +16,15 @@ Reference for cashiers and for the in-app Help window (**F1**).
 | **F10** | Open the rate calculator from a Billing rate field |
 | **F11** | Toggle full screen |
 | **Ctrl+S** / **Cmd+S** | Save or update the current bill (Billing) |
+| **Ctrl+L** / **Cmd+L** | **Customers** page — cursor in search (name or phone) |
 | **Ctrl+T** / **Cmd+T** | New bill tab with cursor on **Customer** |
 | **Ctrl+W** / **Cmd+W** | Close current bill tab |
+| **Ctrl+P** / **Cmd+P** | Print current bill (must be saved first) |
 | **Alt+0** | Products page + Add product modal |
 | **Alt+1** | Open the **last saved bill** — focuses existing tab if open, otherwise loads it in a new tab |
+| **Alt+2** | **Sales History** — cursor in customer name / mobile search |
 | **Alt+R** | Open **Return from earlier bill** on Billing |
+| **Alt+W** | WhatsApp current bill (must be saved first) |
 
 ## Billing — customer line
 
@@ -52,3 +56,10 @@ Reference for cashiers and for the in-app Help window (**F1**).
 | **F9** | Open **Receive payment** on Customers (search customer → amount → Record payment) |
 | Toolbar **Receive payment** | Same modal without shortcut |
 | Row banknote icon | Open payment prefilled for that customer |
+
+## Quick navigation
+
+| Shortcut | Action |
+|----------|--------|
+| **Ctrl+L** | Jump to Customers and focus search |
+| **Alt+2** | Jump to Sales History and focus customer name/mobile search |
