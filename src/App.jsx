@@ -54,7 +54,6 @@ export default function App() {
     return () => document.removeEventListener('fullscreenchange', onFs);
   }, []);
 
-  // Billing product search: collapse sidebar so product dropdown names are fully visible
   useEffect(() => {
     const collapse = () => {
       setSidebarPinned(false);
@@ -98,10 +97,22 @@ export default function App() {
         setTimeout(() => window.dispatchEvent(new CustomEvent('alif:open-last-bill')), 50);
         return;
       }
+      if (e.altKey && (e.key === '2' || e.code === 'Digit2')) {
+        e.preventDefault();
+        setPage('sales');
+        setTimeout(() => window.dispatchEvent(new CustomEvent('alif:focus-sales-customer-search')), 100);
+        return;
+      }
       if (e.altKey && e.key.toLowerCase() === 'r') {
         e.preventDefault();
         setPage('billing');
         setTimeout(() => window.dispatchEvent(new CustomEvent('alif:open-return')), 50);
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'l') {
+        e.preventDefault();
+        setPage('customers');
+        setTimeout(() => window.dispatchEvent(new CustomEvent('alif:focus-customer-search')), 100);
         return;
       }
       if (e.key === 'F4') {
