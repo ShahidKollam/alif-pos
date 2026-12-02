@@ -124,6 +124,10 @@ export default function App() {
       if (e.key === 'F8') { e.preventDefault(); setPage('billing'); window.dispatchEvent(new CustomEvent('alif:new-bill')); return; }
       if (e.key === 'F9') {
         e.preventDefault();
+        if (page === 'billing') {
+          window.dispatchEvent(new CustomEvent('alif:remove-current-billing-item'));
+          return;
+        }
         setPage('customers');
         setTimeout(() => window.dispatchEvent(new CustomEvent('alif:open-receive-payment')), 50);
         return;

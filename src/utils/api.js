@@ -17,7 +17,7 @@ export const api = {
     categories: () => a() ? a().products.categories() : Promise.resolve([])
   },
   invoices: {
-    nextNumber: (m, d) => a() ? a().invoices.nextNumber(m, d) : Promise.resolve('W-26-11-AA-001'),
+    nextNumber: (m, d) => a() ? a().invoices.nextNumber(m, d) : Promise.resolve('26-11-AA-001'),
     save: (d) => a() ? a().invoices.save(d) : notAvailable(),
     get: (id) => a() ? a().invoices.get(id) : Promise.resolve(null),
     getByNumber: (n) => a() ? a().invoices.getByNumber(n) : Promise.resolve(null),

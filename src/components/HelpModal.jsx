@@ -8,7 +8,7 @@ const globalShortcuts = [
   { key: 'F4', desc: 'New tab - Bill no. (search/recall saved bill)' },
   { key: 'F7', desc: 'Preview current bill (Billing)' },
   { key: 'F8', desc: 'Billing / New bill tab - focus Customer' },
-  { key: 'F9', desc: 'Customers - Receive payment' },
+  { key: 'F9', desc: 'Remove the focused item (Billing)' },
   { key: 'F10', desc: 'Open rate calculator (Billing rate field)' },
   { key: 'F11', desc: 'Full screen on / off' },
   { key: 'Ctrl+S', desc: 'Save / update current bill' },
@@ -36,6 +36,7 @@ const billingShortcuts = [
   { key: 'Alt+W', desc: 'WhatsApp Bill' },
   { key: '/', desc: 'Focus return search (Return modal)' },
   { key: 'Alt+V', desc: 'Focus first verification tick (Billing)' },
+  { key: 'F9', desc: 'Remove the item whose product, quantity, tick, or rate field is focused' },
 ];
 
 function ShortcutList({ title, shortcuts }) {

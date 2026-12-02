@@ -120,6 +120,21 @@ export default function Billing({ showToast }) {
     const onAddCust = () => openAddCustomer();
     const onLast = () => openLastSavedBill();
     const onReturn = () => setReturnOpen(true);
+    const onRemoveCurrentItem = () => {
+      const focusedElement = document.activeElement;
+      const index = tab.items.findIndex((item) => (
+        productInputRefs.current[item.rowKey] === focusedElement
+        || qtyInputRefs.current[item.rowKey] === focusedElement
+        || verifyRefs.current[item.rowKey] === focusedElement
+        || rateInputRefs.current[item.rowKey] === focusedElement
+      ));
+      const row = index >= 0 ? tab.items[index] : null;
+      if (!row?.productId) return;
+      const remainingItems = tab.items.filter((item) => item.rowKey !== row.rowKey);
+      const nextRow = remainingItems[index] || remainingItems[index - 1] || remainingItems[0];
+      removeRow(row.rowKey);
+      requestAnimationFrame(() => productInputRefs.current[nextRow?.rowKey]?.focus());
+    };
     window.addEventListener('alif:new-bill', onNew);
     window.addEventListener('alif:new-bill-search', onNewSearch);
     window.addEventListener('alif:save-bill', onSave);
@@ -128,6 +143,7 @@ export default function Billing({ showToast }) {
     window.addEventListener('alif:open-add-customer', onAddCust);
     window.addEventListener('alif:open-last-bill', onLast);
     window.addEventListener('alif:open-return', onReturn);
+    window.addEventListener('alif:remove-current-billing-item', onRemoveCurrentItem);
     const key = (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 't') { e.preventDefault(); addTab(); }
       // F4 — POS-style bill recall: new tab focused on bill number input
@@ -161,6 +177,7 @@ export default function Billing({ showToast }) {
       window.removeEventListener('alif:open-add-customer', onAddCust);
       window.removeEventListener('alif:open-last-bill', onLast);
       window.removeEventListener('alif:open-return', onReturn);
+      window.removeEventListener('alif:remove-current-billing-item', onRemoveCurrentItem);
       window.removeEventListener('keydown', key, true);
     };
   }, [tab?.id, tab?.items, saving, activeId, tabs.length]);
