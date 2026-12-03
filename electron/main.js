@@ -32,6 +32,7 @@ function createWindow() {
     minHeight: 720,
     backgroundColor: '#0b1220',
     title: 'Alif POS',
+    icon: path.join(__dirname, '../build/icon.png'),
     show: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
