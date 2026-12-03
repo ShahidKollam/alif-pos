@@ -2,11 +2,11 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 
 /**
  * Keyboard navigation for list tables (Products, Stock, Customers, Sales, Ledger).
- * - Up/Down: move between rows
- * - Left/Right: move between row action buttons
- * - Enter / Space: activate selected action (or primary action)
- * - Tab from search focuses first row
- * - Does nothing while a modal/dialog is open (enabled=false)
+ * - Tab / Shift+Tab: normal browser focus order (never intercepted)
+ * - Up/Down: move between rows (from page or after leaving search with ↓)
+ * - Left/Right: move between row action buttons (when a row is selected)
+ * - Enter / Space: activate selected action
+ * - Page open: caller focuses search; ↓ from search enters the table
  */
 export function useTableKeyboardNav({
   rowCount = 0,
@@ -54,15 +54,15 @@ export function useTableKeyboardNav({
     const next = Math.max(0, Math.min(rowCount - 1, index));
     setRowIndex(next);
     setActionIndex(0);
-    // Move focus off inputs so arrows are captured by document handler
-    if (document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA' || document.activeElement.tagName === 'SELECT')) {
-      document.activeElement.blur();
+    // Blur inputs so further arrows are handled here (not caret movement)
+    const ae = document.activeElement;
+    if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT')) {
+      ae.blur();
     }
   }, [rowCount]);
 
   const handleKeyDown = useCallback((e) => {
     if (!enabled || rowCount <= 0) return;
-    // Ignore when typing in a modal field (enabled should already be false, but double-check contenteditable)
     if (e.defaultPrevented) return;
 
     const target = e.target;
@@ -70,20 +70,24 @@ export function useTableKeyboardNav({
     const isField = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable;
     const key = e.key;
 
-    // From search/filter fields: Tab or ArrowDown moves into table
+    // Never steal Tab / Shift+Tab — normal page focus order
+    if (key === 'Tab') return;
+
+    // Inside a modal/dialog: leave keys alone
+    if (target?.closest?.('.fixed.inset-0, [role="dialog"]')) return;
+
+    // From search/filter fields: only ↓ starts table navigation
     if (isField) {
-      if (key === 'ArrowDown' || (key === 'Tab' && !e.shiftKey)) {
-        // Only intercept if this is the page search (not modal)
-        const inModal = target.closest?.('.fixed.inset-0, [role="dialog"]');
-        if (inModal) return;
+      if (key === 'ArrowDown') {
         e.preventDefault();
         focusRow(rowIndexRef.current >= 0 ? rowIndexRef.current : 0);
         return;
       }
-      // Allow normal typing / left-right in fields
+      // Typing, ←/→ caret, etc. stay in the field
       return;
     }
 
+    // Page / table / buttons: arrow navigation
     if (key === 'ArrowDown') {
       e.preventDefault();
       focusRow(rowIndexRef.current < 0 ? 0 : rowIndexRef.current + 1);
@@ -92,8 +96,8 @@ export function useTableKeyboardNav({
     if (key === 'ArrowUp') {
       e.preventDefault();
       if (rowIndexRef.current <= 0) {
-        // Return focus to search
         setRowIndex(-1);
+        setActionIndex(0);
         searchRef?.current?.focus?.();
         searchRef?.current?.select?.();
         return;
@@ -101,17 +105,19 @@ export function useTableKeyboardNav({
       focusRow(rowIndexRef.current - 1);
       return;
     }
-    if (key === 'ArrowRight' && actionCount > 0) {
+    if (key === 'ArrowRight' && actionCount > 0 && rowIndexRef.current >= 0) {
       e.preventDefault();
       setActionIndex((a) => Math.min(actionCount - 1, a + 1));
       return;
     }
-    if (key === 'ArrowLeft' && actionCount > 0) {
+    if (key === 'ArrowLeft' && actionCount > 0 && rowIndexRef.current >= 0) {
       e.preventDefault();
       setActionIndex((a) => Math.max(0, a - 1));
       return;
     }
     if ((key === 'Enter' || key === ' ') && rowIndexRef.current >= 0) {
+      // Don't steal Space when a real button/link is focused
+      if (tag === 'BUTTON' || tag === 'A') return;
       e.preventDefault();
       onActivate?.(rowIndexRef.current, actionIndexRef.current);
       return;
@@ -130,10 +136,11 @@ export function useTableKeyboardNav({
     setRowIndex,
     setActionIndex,
     focusRow,
+    // Strong, clear selected-row highlight (best practice list selection)
     rowClassName: (i) =>
       i === rowIndex
-        ? 'bg-blue-50 ring-1 ring-inset ring-blue-200'
-        : '',
+        ? 'bg-blue-50 shadow-[inset_3px_0_0_0_#1d4ed8] ring-1 ring-inset ring-blue-200'
+        : 'hover:bg-slate-50',
     actionClassName: (i, a) =>
       i === rowIndex && actionCount > 0 && a === actionIndex
         ? 'ring-2 ring-blue-500 rounded bg-blue-100 text-blue-700'
