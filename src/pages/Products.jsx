@@ -130,7 +130,7 @@ export default function Products({ showToast }) {
     }
   }, [products, load, showToast]);
 
-  const { rowIndex, actionIndex, rowClassName, actionClassName } = useTableKeyboardNav({
+  const { rowIndex, actionIndex, setRowIndex, rowClassName, actionClassName } = useTableKeyboardNav({
     rowCount: products.length,
     actionCount: 2,
     enabled: !modal,
@@ -188,8 +188,8 @@ export default function Products({ showToast }) {
                 <tr
                   key={p.id}
                   data-row-index={idx}
-                  onClick={() => {}}
-                  className={`${!p.isActive ? 'opacity-50 ' : ''}${rowClassName(idx)} cursor-default`}
+                  onClick={() => setRowIndex(idx)}
+                  className={`${!p.isActive ? 'opacity-50 ' : ''}${rowClassName(idx)} cursor-pointer`}
                 >
                   <td className="text-center text-slate-500 font-medium">{page * PAGE_SIZE + idx + 1}</td>
                   <td className="font-medium text-black">{p.name}{p.isLowStock && <span className="badge badge-amber ml-2">Low</span>}</td>
