@@ -1,15 +1,18 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { Eye, Search } from 'lucide-react';
+import { Eye, Search, ChevronLeft, ChevronRight } from 'lucide-react';
 import DateRangeFilter from '../components/DateRangeFilter';
 import { api } from '../utils/api';
 import { formatINR } from '../utils/money';
 import { rangePreset, dayStart, dayEnd, formatDateTime12 } from '../utils/dateRange';
 
 const initialRange = rangePreset('month');
+const PAGE_SIZE = 50;
 
 export default function Sales({ showToast }) {
   const [rows, setRows] = useState([]);
+  const [total, setTotal] = useState(0);
   const [customerSearch, setCustomerSearch] = useState('');
+  const [debouncedCustomerSearch, setDebouncedCustomerSearch] = useState('');
   const [customerId, setCustomerId] = useState(null);
   const [customers, setCustomers] = useState([]);
   const [showCustomers, setShowCustomers] = useState(false);
@@ -17,36 +20,68 @@ export default function Sales({ showToast }) {
   const customerListRef = useRef(null);
   const customerSearchRef = useRef(null);
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [mode, setMode] = useState('');
+  const [page, setPage] = useState(0);
+  const [loading, setLoading] = useState(true);
   const [detail, setDetail] = useState(null);
   const [datePreset, setDatePreset] = useState(initialRange.id);
   const [fromDate, setFromDate] = useState(initialRange.from);
   const [toDate, setToDate] = useState(initialRange.to);
-
-  const load = useCallback(async () => {
-    try {
-      let list = await api.invoices.list({
-        customerId: customerId || undefined,
-        search: search.trim() || undefined,
-        mode: mode || undefined,
-        fromDate: fromDate ? dayStart(fromDate) : undefined,
-        toDate: toDate ? dayEnd(toDate) : undefined
-      });
-      const cq = customerSearch.trim().toLowerCase();
-      if (cq && !customerId) {
-        list = list.filter((r) => (r.customerName || '').toLowerCase().includes(cq));
-      }
-      setRows(list);
-    } catch (e) {
-      showToast(e.message, 'error');
-    }
-  }, [customerSearch, customerId, search, mode, fromDate, toDate, showToast]);
+  const searchDebounceRef = useRef(null);
+  const custDebounceRef = useRef(null);
 
   useEffect(() => {
-    load();
-  }, [load]);
+    if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+    searchDebounceRef.current = setTimeout(() => {
+      setDebouncedSearch(search);
+      setPage(0);
+    }, 280);
+    return () => { if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current); };
+  }, [search]);
 
-  useEffect(() => { api.customers.list({ activeOnly: true }).then(setCustomers).catch(() => {}); }, []);
+  useEffect(() => {
+    if (custDebounceRef.current) clearTimeout(custDebounceRef.current);
+    custDebounceRef.current = setTimeout(() => {
+      setDebouncedCustomerSearch(customerSearch);
+      if (!customerId) setPage(0);
+    }, 280);
+    return () => { if (custDebounceRef.current) clearTimeout(custDebounceRef.current); };
+  }, [customerSearch, customerId]);
+
+  useEffect(() => { setPage(0); }, [customerId, mode, fromDate, toDate]);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const result = await api.invoices.list({
+        customerId: customerId || undefined,
+        customerSearch: (!customerId && debouncedCustomerSearch.trim()) ? debouncedCustomerSearch.trim() : undefined,
+        search: debouncedSearch.trim() || undefined,
+        mode: mode || undefined,
+        fromDate: fromDate ? dayStart(fromDate) : undefined,
+        toDate: toDate ? dayEnd(toDate) : undefined,
+        limit: PAGE_SIZE,
+        offset: page * PAGE_SIZE
+      });
+      if (result && typeof result === 'object' && Array.isArray(result.items)) {
+        setRows(result.items);
+        setTotal(Number(result.total) || 0);
+      } else {
+        const list = Array.isArray(result) ? result : [];
+        setRows(list);
+        setTotal(list.length);
+      }
+    } catch (e) {
+      showToast(e.message, 'error');
+    } finally {
+      setLoading(false);
+    }
+  }, [debouncedCustomerSearch, customerId, debouncedSearch, mode, fromDate, toDate, page, showToast]);
+
+  useEffect(() => { load(); }, [load]);
+
+  useEffect(() => { api.customers.list({ activeOnly: true }).then((r) => setCustomers(Array.isArray(r) ? r : (r?.items || []))).catch(() => {}); }, []);
   const customerMatches = useMemo(() => {
     const q = customerSearch.trim().toLowerCase();
     return customers.filter((c) => !q || (c.name || '').toLowerCase().includes(q) || (c.phone || '').toLowerCase().includes(q)).slice(0, 20);
@@ -98,6 +133,10 @@ export default function Sales({ showToast }) {
       : part);
   }
 
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const from = total === 0 ? 0 : page * PAGE_SIZE + 1;
+  const to = Math.min(total, (page + 1) * PAGE_SIZE);
+
   return (
     <div className="flex flex-col h-full">
       <div className="page-toolbar">
@@ -140,7 +179,7 @@ export default function Sales({ showToast }) {
       <div className="px-4 py-2 border-b border-slate-200 bg-white shrink-0 flex flex-wrap items-center gap-2">
         <DateRangeFilter preset={datePreset} from={fromDate} to={toDate} onChange={onDateChange} />
         <span className="text-[11px] text-slate-400 ml-auto">
-          {rows.length} bill{rows.length === 1 ? '' : 's'}
+          {loading ? 'Loading…' : `${total} bill${total === 1 ? '' : 's'}`}
         </span>
       </div>
       <div className="flex-1 overflow-auto px-4 py-2">
@@ -160,9 +199,17 @@ export default function Sales({ showToast }) {
               </tr>
             </thead>
             <tbody>
-              {rows.map((r, idx) => (
+              {loading ? (
+                <tr><td colSpan={9} className="text-center text-slate-400 py-10">Loading sales…</td></tr>
+              ) : rows.length === 0 ? (
+                <tr>
+                  <td colSpan={9} className="text-center text-slate-400 py-10">
+                    No sales match these filters
+                  </td>
+                </tr>
+              ) : rows.map((r, idx) => (
                 <tr key={r.id}>
-                  <td className="text-center text-slate-500 font-medium">{idx + 1}</td>
+                  <td className="text-center text-slate-500 font-medium">{page * PAGE_SIZE + idx + 1}</td>
                   <td className="font-mono font-medium text-black">{r.invoiceNumber}</td>
                   <td className="text-xs text-slate-500 whitespace-nowrap">{formatDateTime12(r.invoiceDate)}</td>
                   <td>
@@ -179,17 +226,25 @@ export default function Sales({ showToast }) {
                   </td>
                 </tr>
               ))}
-              {!rows.length && (
-                <tr>
-                  <td colSpan={9} className="text-center text-slate-400 py-10">
-                    No sales match these filters
-                  </td>
-                </tr>
-              )}
             </tbody>
           </table>
         </div>
       </div>
+
+      {!loading && total > 0 && (
+        <div className="flex items-center justify-between px-4 py-2 border-t border-slate-100 bg-white text-sm text-slate-600">
+          <span>{from}–{to} of {total}</span>
+          <div className="flex items-center gap-1">
+            <button type="button" disabled={page <= 0} onClick={() => setPage((p) => Math.max(0, p - 1))} className="btn btn-ghost py-1 px-2 disabled:opacity-40">
+              <ChevronLeft size={16} /> Prev
+            </button>
+            <span className="px-2 tabular-nums">Page {page + 1} / {totalPages}</span>
+            <button type="button" disabled={page + 1 >= totalPages} onClick={() => setPage((p) => p + 1)} className="btn btn-ghost py-1 px-2 disabled:opacity-40">
+              Next <ChevronRight size={16} />
+            </button>
+          </div>
+        </div>
+      )}
 
       {detail && (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40" onClick={() => setDetail(null)}>
