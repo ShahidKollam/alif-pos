@@ -191,45 +191,55 @@ input[type=number] { -moz-appearance: textfield; }
   background: #7c3aed !important;
   color: #ffffff !important;
 }
-.seg-pay-cash svg,
-.seg-pay-upi svg,
-.seg-pay-both svg {
+
+/* Date range presets — black selected chip needs white text
+   (global button { color: #0a0a0a } beats Tailwind text-white). */
+.date-preset-active {
+  background: #0b1220 !important;
+  color: #ffffff !important;
+}
+.date-preset-btn.date-preset-active {
+  color: #ffffff !important;
+}
+.btn-primary svg,
+.btn-success svg,
+.btn-danger svg {
   color: #ffffff !important;
   stroke: currentColor;
 }
 
-/* Date range presets — black selected chip needs white text
-   (global button color otherwise keeps text black) */
-.dr-preset-active {
-  background: #0a0a0a !important;
-  color: #ffffff !important;
-  border-color: #0a0a0a !important;
+.btn-success { background: #059669; color: #fff !important; }
+.btn-ghost {
+  background: #fff;
+  color: #0a0a0a;
+  border-color: var(--color-line);
 }
-.dr-preset-active:hover {
-  background: #1f2937 !important;
-  color: #ffffff !important;
-}
+.btn-ghost:hover:not(:disabled) { background: #f8fafc; }
+.btn-danger { background: #dc2626; color: #fff !important; }
 
 .field {
+  width: 100%;
   border: 1px solid var(--color-line);
   border-radius: var(--radius-md);
   padding: 6px 10px;
   font-size: 13px;
   background: #fff;
   color: #0a0a0a;
+  font-weight: 500;
 }
 .field:focus {
-  outline: none;
   border-color: #93c5fd;
   box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.15);
 }
+.field::placeholder { color: #64748b; font-weight: 400; }
 
-/* Billing focus styles (kept from prior work) */
+/* Billing is keyboard-first: make the active control and its row unmistakable. */
 .billing-page input:focus,
-.billing-page select:focus,
 .billing-page textarea:focus,
-.billing-page button:focus-visible {
+.billing-page select:focus,
+.billing-page [tabindex]:focus {
   border-color: #1e3a8a !important;
+  background-color: #eff6ff !important;
   box-shadow: 0 0 0 3px rgba(30, 58, 138, 0.28) !important;
   outline: 2px solid #1e3a8a !important;
   outline-offset: 1px;
@@ -271,34 +281,45 @@ input[type=number] { -moz-appearance: textfield; }
   display: flex; align-items: stretch; gap: 3px;
   background: #e2e8f0; padding: 4px 6px 0; border-bottom: 1px solid var(--color-line);
 }
-.tab-bar button {
-  padding: 8px 14px;
-  font-size: 13px;
-  font-weight: 600;
-  border: none;
-  background: transparent;
-  color: #64748b;
-  border-radius: 8px 8px 0 0;
-  cursor: pointer;
+.tab {
+  display: flex; align-items: center; gap: 6px;
+  padding: 6px 10px; font-size: 12px; font-weight: 600;
+  background: #edf1f7; color: #0a0a0a;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  border: 1px solid transparent;
+  border-bottom: none; cursor: pointer; max-width: 160px;
 }
-.tab-bar button.active {
-  background: #fff;
-  color: #0a0a0a;
+.tab.active {
+  background: #fff; color: #0a0a0a;
+  border-color: var(--color-line);
   box-shadow: 0 -1px 0 #fff;
 }
+.tab .close { opacity: 0.5; border-radius: 4px; padding: 1px; }
+.tab .close:hover { opacity: 1; background: #fee2e2; color: #b91c1c; }
 
+/* Totals — fixed label/value columns, no wrap break */
+.totals-card {
+  background: #fff;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
 .totals-card .t-row {
   display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 8px;
+  grid-template-columns: 1fr minmax(110px, auto);
   align-items: center;
-  padding: 6px 14px;
-  min-height: 36px;
-}
-.totals-card .t-label {
+  gap: 12px;
+  padding: 8px 14px;
   font-size: 13px;
+  border-bottom: 1px solid var(--color-line);
+  color: #0a0a0a;
+  min-height: 38px;
+}
+.totals-card .t-row:last-child { border-bottom: none; }
+.totals-card .t-label {
+  color: #0a0a0a;
   font-weight: 600;
-  color: #334155;
+  white-space: nowrap;
 }
 .totals-card .t-value {
   font-weight: 700;
