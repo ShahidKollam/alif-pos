@@ -464,9 +464,6 @@ export default function Billing({ showToast }) {
       } else if (pm === 'upi') {
         const payLine = 'Payment: UPI';
         if (!notesOut.includes('Payment: UPI') && !notesOut.includes('Payment: Cash')) notesOut = notesOut ? `${notesOut}\n${payLine}` : payLine;
-      } else {
-        const payLine = 'Payment: Cash';
-        if (!notesOut.includes('Payment: Cash') && !notesOut.includes('Payment: UPI')) notesOut = notesOut ? `${notesOut}\n${payLine}` : payLine;
       }
       const result = await api.invoices.save({
         invoiceId: tab.savedInvoiceId || undefined,
@@ -937,6 +934,7 @@ export default function Billing({ showToast }) {
         open={previewOpen}
         ctx={billPrintCtx()}
         onClose={() => setPreviewOpen(false)}
+        onSave={saveBill}
         onPrint={() => { setPreviewOpen(false); printBill(); }}
         onWhatsApp={() => { setPreviewOpen(false); shareWhatsApp(); }}
       />

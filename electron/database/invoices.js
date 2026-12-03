@@ -160,6 +160,7 @@ export function saveInvoice(data) {
   const excessPaise = Math.max(0, amountReceivedPaise - totalPaise);
   const asAdvance = !!data.treatExcessAsAdvance;
   const invoiceDate = data.invoiceDate || new Date().toISOString().slice(0, 19).replace('T', ' ');
+  const customerName = data.customerId ? (data.customerName?.trim() || null) : 'Walk-in';
   const existingId = data.invoiceId ? Number(data.invoiceId) : null;
 
   return db.transaction(() => {
@@ -197,7 +198,7 @@ export function saveInvoice(data) {
       `).run(
         invoiceDate,
         data.customerId || null,
-        data.customerName?.trim() || null,
+        customerName,
         subtotalPaise, discountPaise, totalPaise, amountReceivedPaise, balanceDuePaise,
         data.notes || null,
         data.billingMode,
@@ -232,7 +233,7 @@ export function saveInvoice(data) {
       invoiceDate,
       data.billingMode,
       data.customerId || null,
-      data.customerName?.trim() || null,
+      customerName,
       subtotalPaise, discountPaise, totalPaise, amountReceivedPaise, balanceDuePaise,
       data.notes || null,
       data.isDemo ? 1 : 0

@@ -12,6 +12,14 @@ function fmtNum(n) {
   }).format(Number(n) || 0);
 }
 
+function notesForOutput(notes) {
+  return String(notes || '')
+    .split(/\r?\n/)
+    .filter((line) => line.trim().toLowerCase() !== 'payment: cash')
+    .join('\n')
+    .trim();
+}
+
 export function formatDrCr(amount) {
   const n = Number(amount) || 0;
 
@@ -194,6 +202,7 @@ function getProductRows(ctx) {
 
 export function buildWhatsAppText(ctx) {
   const { tab = {} } = ctx;
+  const notes = notesForOutput(tab.notes);
 
   const { dateStr, timeStr } = getDateTime();
   const products = getProductRows(ctx);
@@ -309,8 +318,8 @@ export function buildWhatsAppText(ctx) {
 
   lines.push(separator);
 
-  if (tab.notes) {
-    lines.push(`Note: ${String(tab.notes)}`);
+  if (notes) {
+    lines.push(`Note: ${notes}`);
   }
 
   return lines.join('\n');
@@ -321,6 +330,7 @@ export function buildWhatsAppText(ctx) {
 
 export function buildPrintHtml(ctx) {
   const { tab = {} } = ctx;
+  const notes = notesForOutput(tab.notes);
 
   if (!tab.savedInvoiceId) {
     return {
@@ -370,7 +380,6 @@ export function buildPrintHtml(ctx) {
           <col class="col-name" />
           <col class="col-rate" />
           <col class="col-qty" />
-          <col class="col-verified" />
           <col class="col-amount" />
         </colgroup>
 
@@ -380,7 +389,6 @@ export function buildPrintHtml(ctx) {
             <th class="left">Item</th>
             <th class="right">Rate</th>
             <th class="right">Qty</th>
-            <th class="right">✓</th>
             <th class="right">Amount</th>
           </tr>
         </thead>
@@ -391,7 +399,7 @@ export function buildPrintHtml(ctx) {
               <td>${product.no}</td>
 
               <td class="product-name">
-                ${esc(product.name)}
+                ${esc(product.name)}${product.verified ? ' ✓' : ''}
               </td>
 
               <td class="right numeric">
@@ -400,10 +408,6 @@ export function buildPrintHtml(ctx) {
 
               <td class="right numeric">
                 ${esc(product.qty)}
-              </td>
-
-              <td class="right numeric">
-                ${product.verified ? '&#10003;' : ''}
               </td>
 
               <td class="right numeric">
@@ -549,23 +553,19 @@ export function buildPrintHtml(ctx) {
     }
 
     .col-name {
-      width: 28%;
+      width: 43%;
     }
 
     .col-rate {
-      width: 18%;
+      width: 16%;
     }
 
     .col-qty {
-      width: 14%;
-    }
-
-    .col-verified {
-      width: 8%;
+      width: 11%;
     }
 
     .col-amount {
-      width: 25%;
+      width: 23%;
     }
 
     .products th {
@@ -591,8 +591,11 @@ export function buildPrintHtml(ctx) {
     }
 
     .product-name {
-      overflow-wrap: anywhere;
       font-weight: 500;
+      font-size: 10px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .numeric {
@@ -823,9 +826,9 @@ export function buildPrintHtml(ctx) {
 
     <div class="solid-separator"></div>
 
-    ${tab.notes
+    ${notes
       ? `<div class="notes">
-            ${esc(tab.notes)}
+            ${esc(notes)}
            </div>`
       : ''
     }
