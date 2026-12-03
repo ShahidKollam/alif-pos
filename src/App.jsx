@@ -209,7 +209,7 @@ export default function App() {
         type="button"
         onClick={toggleFullscreen}
         title={isFullscreen ? 'Exit full screen (F11)' : 'Full screen (F11)'}
-        className="fixed bottom-3 right-3 z-50 w-10 h-10 rounded-xl bg-[#0b1220] text-white shadow-lg border border-white/20 flex items-center justify-center hover:bg-[#162032] opacity-100"
+        className="fixed top-3 right-3 z-50 w-10 h-10 rounded-xl bg-[#0b1220] text-white shadow-lg border border-white/20 flex items-center justify-center hover:bg-[#162032] opacity-100"
       >
         {isFullscreen ? <Minimize2 size={18} className="text-white" /> : <Maximize2 size={18} className="text-white" />}
       </button>

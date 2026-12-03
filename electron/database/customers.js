@@ -18,16 +18,25 @@ function mapCustomer(row) {
 
 export function listCustomers(filters = {}) {
   const db = getDb();
-  let sql = 'SELECT * FROM customers WHERE 1=1';
+  let whereSql = ' FROM customers WHERE 1=1';
   const params = [];
-  if (filters.activeOnly !== false) sql += ' AND is_active = 1';
+  if (filters.activeOnly !== false) whereSql += ' AND is_active = 1';
   if (filters.search) {
-    sql += ' AND (name LIKE ? OR phone LIKE ?)';
+    whereSql += ' AND (name LIKE ? OR phone LIKE ?)';
     const q = `%${filters.search}%`;
     params.push(q, q);
   }
-  sql += ' ORDER BY name ASC';
-  return db.prepare(sql).all(...params).map(mapCustomer);
+  const orderSql = ' ORDER BY name ASC';
+
+  if (filters.limit != null) {
+    const limit = Math.max(1, Math.min(500, Number(filters.limit) || 50));
+    const offset = Math.max(0, Number(filters.offset) || 0);
+    const total = Number(db.prepare(`SELECT COUNT(*) AS c${whereSql}`).get(...params)?.c || 0);
+    const items = db.prepare(`SELECT *${whereSql}${orderSql} LIMIT ? OFFSET ?`).all(...params, limit, offset).map(mapCustomer);
+    return { items, total };
+  }
+
+  return db.prepare(`SELECT *${whereSql}${orderSql}`).all(...params).map(mapCustomer);
 }
 
 export function getCustomer(id) {
@@ -91,11 +100,19 @@ export function setCustomerActive(id, active) {
   return getCustomer(id);
 }
 
-export function getLedger(customerId, limit = 100) {
+export function getLedger(customerId, limitOrOpts = 100) {
   const db = getDb();
-  return db.prepare(`
-    SELECT * FROM ledger_entries WHERE customer_id = ? ORDER BY id DESC LIMIT ?
-  `).all(customerId, limit).map((r) => ({
+  let limit = 100;
+  let offset = 0;
+  let withTotal = false;
+  if (limitOrOpts && typeof limitOrOpts === 'object') {
+    limit = Math.max(1, Math.min(500, Number(limitOrOpts.limit) || 100));
+    offset = Math.max(0, Number(limitOrOpts.offset) || 0);
+    withTotal = true;
+  } else {
+    limit = Number(limitOrOpts) || 100;
+  }
+  const mapEntry = (r) => ({
     id: r.id,
     customerId: r.customer_id,
     entryType: r.entry_type,
@@ -105,8 +122,19 @@ export function getLedger(customerId, limit = 100) {
     referenceId: r.reference_id,
     notes: r.notes,
     paymentMethod: r.payment_method || '',
-    entryDate: r.entry_date
-  }));
+    entryDate: r.entry_date,
+    createdAt: r.created_at
+  });
+  if (withTotal) {
+    const total = Number(db.prepare('SELECT COUNT(*) AS c FROM ledger_entries WHERE customer_id = ?').get(customerId)?.c || 0);
+    const items = db.prepare(`
+      SELECT * FROM ledger_entries WHERE customer_id = ? ORDER BY id DESC LIMIT ? OFFSET ?
+    `).all(customerId, limit, offset).map(mapEntry);
+    return { items, total };
+  }
+  return db.prepare(`
+    SELECT * FROM ledger_entries WHERE customer_id = ? ORDER BY id DESC LIMIT ?
+  `).all(customerId, limit).map(mapEntry);
 }
 
 export function getCustomerSummary(customerId) {

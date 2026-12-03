@@ -38,6 +38,7 @@
   "build": {
     "appId": "com.alif.pos",
     "productName": "Alif POS",
+    "icon": "build/icon.png",
     "directories": {
       "output": "dist-installer"
     },
@@ -62,7 +63,8 @@
           ]
         }
       ],
-      "artifactName": "Alif_POS_v${version}_Setup.${ext}"
+      "artifactName": "Alif_POS_v${version}_Setup.${ext}",
+      "icon": "build/icon.ico"
     },
     "nsis": {
       "oneClick": false,

@@ -58,6 +58,19 @@ html, body, #root {
 }
 .pos-table tbody tr:nth-child(even) td { background: #f8fafc; }
 .pos-table tbody tr:hover td { background: #eff6ff; }
+/* Arrow-key / click selected row: full-row blue fill + left accent (overrides cell bg) */
+.pos-table tbody tr.table-row-selected td {
+  background: #dbeafe !important;
+  border-top-color: #93c5fd;
+  border-bottom-color: #93c5fd;
+}
+.pos-table tbody tr.table-row-selected td:first-child {
+  box-shadow: inset 3px 0 0 0 #1d4ed8;
+  border-left-color: #1d4ed8;
+}
+.pos-table tbody tr.table-row-selected:hover td {
+  background: #dbeafe !important;
+}
 .pos-table th.num,
 .pos-table td.num,
 .pos-table .text-right { text-align: right !important; }

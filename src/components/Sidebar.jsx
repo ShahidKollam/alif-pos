@@ -7,8 +7,8 @@ import {
   BarChart3,
   Settings,
   ShoppingCart,
-  PanelLeftClose,
-  PanelLeft,
+  ChevronsLeft,
+  ChevronsRight,
   HelpCircle
 } from 'lucide-react';
 
@@ -28,23 +28,31 @@ export default function Sidebar({ current, onNavigate, collapsed, onToggleCollap
     <aside
       className={`${collapsed ? 'w-[56px]' : 'w-[200px]'} shrink-0 bg-[#0b1220] text-white flex flex-col transition-all duration-200`}
     >
-      <div className={`flex items-center gap-2.5 border-b border-white/10 ${collapsed ? 'px-2 py-3 justify-center' : 'px-3 py-3'}`}>
-        <div className="w-8 h-8 rounded-lg bg-[#1d4ed8] flex items-center justify-center shrink-0">
-          <ShoppingCart size={15} className="text-white" />
-        </div>
-        {!collapsed && (
+      {/* Brand + collapse */}
+      <div
+        className={`flex items-center border-b border-white/10 ${
+          collapsed ? 'flex-col gap-2 px-1.5 py-3' : 'px-3 py-3 gap-2'
+        }`}
+      >
+        {!collapsed ? (
           <div className="min-w-0 flex-1">
-            <div className="text-white font-bold text-sm leading-tight">Alif POS</div>
-            <div className="text-white/60 text-[10px] leading-tight">Wholesale · Retail</div>
+            <div className="text-white font-bold text-[15px] tracking-tight leading-none">Alif POS</div>
           </div>
-        )}
+        ) : null}
+
         <button
           type="button"
-          title={collapsed ? 'Expand' : 'Collapse'}
+          title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           onClick={onToggleCollapse}
-          className="p-1.5 rounded-md text-white bg-white/10 hover:bg-[#1d4ed8] hover:text-white shrink-0"
+          className={`group relative flex items-center justify-center rounded-lg border border-white/15 bg-white/[0.06] text-white/80 transition-all duration-150 hover:border-[#3b82f6]/50 hover:bg-[#1d4ed8] hover:text-white active:scale-95 ${
+            collapsed ? 'h-9 w-9' : 'h-8 w-8 shrink-0'
+          }`}
         >
-          {collapsed ? <PanelLeft size={15} className="text-white" /> : <PanelLeftClose size={15} className="text-white" />}
+          {collapsed ? (
+            <ChevronsRight size={16} strokeWidth={2.25} className="text-white/90 group-hover:text-white" />
+          ) : (
+            <ChevronsLeft size={16} strokeWidth={2.25} className="text-white/90 group-hover:text-white" />
+          )}
         </button>
       </div>
 

@@ -1,8 +1,12 @@
-import { useState, useEffect, useRef, useMemo } from 'react';
+import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import DateRangeFilter from '../components/DateRangeFilter';
 import { api } from '../utils/api';
 import { formatINR } from '../utils/money';
 import { rangePreset, isInRange, formatDateTime12 } from '../utils/dateRange';
+import { useTableKeyboardNav } from '../utils/useTableKeyboardNav';
+
+const PAGE_SIZE = 50;
 
 /**
  * Customer Ledger — view only.
@@ -15,6 +19,9 @@ export default function Ledger({ showToast }) {
   const [showCustList, setShowCustList] = useState(false);
   const [custHighlight, setCustHighlight] = useState(0);
   const [entries, setEntries] = useState([]);
+  const [totalEntries, setTotalEntries] = useState(0);
+  const [page, setPage] = useState(0);
+  const [loading, setLoading] = useState(false);
   const [customer, setCustomer] = useState(null);
   const [summary, setSummary] = useState(null);
   const initialRange = rangePreset('all');
@@ -22,30 +29,55 @@ export default function Ledger({ showToast }) {
   const [fromDate, setFromDate] = useState(initialRange.from);
   const [toDate, setToDate] = useState(initialRange.to);
   const custInputRef = useRef(null);
+  const tableBodyRef = useRef(null);
 
   useEffect(() => {
-    api.customers.list({ activeOnly: true }).then(setCustomers).catch(() => {});
+    const id = requestAnimationFrame(() => {
+      custInputRef.current?.focus?.();
+      custInputRef.current?.select?.();
+    });
+    return () => cancelAnimationFrame(id);
   }, []);
+
+  useEffect(() => {
+    api.customers.list({ activeOnly: true }).then((r) => setCustomers(Array.isArray(r) ? r : (r?.items || []))).catch(() => {});
+  }, []);
+
+  useEffect(() => { setPage(0); }, [customerId]);
 
   useEffect(() => {
     if (!customerId) {
       setEntries([]);
+      setTotalEntries(0);
       setCustomer(null);
       setSummary(null);
+      setLoading(false);
       return;
     }
+    let cancelled = false;
+    setLoading(true);
     Promise.all([
       api.customers.get(Number(customerId)),
-      api.customers.ledger(Number(customerId), 100),
+      api.customers.ledger(Number(customerId), { limit: PAGE_SIZE, offset: page * PAGE_SIZE }),
       api.customers.summary(Number(customerId))
     ])
       .then(([c, led, totals]) => {
+        if (cancelled) return;
         setCustomer(c);
-        setEntries(led);
+        if (led && typeof led === 'object' && Array.isArray(led.items)) {
+          setEntries(led.items);
+          setTotalEntries(Number(led.total) || 0);
+        } else {
+          const list = Array.isArray(led) ? led : [];
+          setEntries(list);
+          setTotalEntries(list.length);
+        }
         setSummary(totals);
       })
-      .catch((e) => showToast(e.message, 'error'));
-  }, [customerId, showToast]);
+      .catch((e) => { if (!cancelled) showToast(e.message, 'error'); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [customerId, page, showToast]);
 
   const q = (customerQuery || '').trim().toLowerCase();
   const matches = customers
@@ -73,12 +105,25 @@ export default function Ledger({ showToast }) {
       setCustomer(null);
       setSummary(null);
       setEntries([]);
+      setTotalEntries(0);
       return;
     }
     setCustomerId(String(c.id));
     setCustomerQuery(c.name || '');
     setShowCustList(false);
   }
+
+  const { rowIndex, rowClassName } = useTableKeyboardNav({
+    rowCount: filteredEntries.length,
+    actionCount: 0,
+    enabled: true,
+    searchRef: custInputRef,
+    tableBodyRef
+  });
+
+  const totalPages = Math.max(1, Math.ceil(totalEntries / PAGE_SIZE));
+  const from = totalEntries === 0 ? 0 : page * PAGE_SIZE + 1;
+  const to = Math.min(totalEntries, (page + 1) * PAGE_SIZE);
 
   return (
     <div className="flex flex-col h-full">
@@ -167,13 +212,17 @@ export default function Ledger({ showToast }) {
       {customerId && (
         <div className="px-4 py-2 border-b border-slate-200 bg-white shrink-0 flex flex-wrap items-center gap-2">
           <DateRangeFilter preset={datePreset} from={fromDate} to={toDate} onChange={onDateChange} />
-          <span className="text-[11px] text-slate-400 ml-auto">{filteredEntries.length} entr{filteredEntries.length === 1 ? 'y' : 'ies'}</span>
+          <span className="text-[11px] text-slate-400 ml-auto">
+            {loading ? 'Loading…' : `${filteredEntries.length} entr${filteredEntries.length === 1 ? 'y' : 'ies'} on this page`}
+          </span>
         </div>
       )}
 
       <div className="flex-1 overflow-auto p-4">
         {!customerId ? (
           <div className="text-center text-slate-400 py-16 text-sm">Search and select a customer to view ledger</div>
+        ) : loading ? (
+          <div className="text-center text-slate-400 py-16 text-sm">Loading ledger…</div>
         ) : (
           <>
           {summary && <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-4">
@@ -192,9 +241,9 @@ export default function Ledger({ showToast }) {
                   <th>Notes</th>
                 </tr>
               </thead>
-              <tbody>
-                {filteredEntries.map((e) => (
-                  <tr key={e.id}>
+              <tbody ref={tableBodyRef}>
+                {filteredEntries.map((e, idx) => (
+                  <tr key={e.id} data-row-index={idx} className={`${rowClassName(idx)} cursor-default`}>
                     <td className="text-slate-600 text-xs whitespace-nowrap">
                       {formatDateTime12(e.createdAt || e.entryDate || e.date)}
                     </td>
@@ -219,6 +268,21 @@ export default function Ledger({ showToast }) {
           </>
         )}
       </div>
+
+      {customerId && !loading && totalEntries > 0 && (
+        <div className="flex items-center justify-between px-4 py-2 border-t border-slate-100 bg-white text-sm text-slate-600">
+          <span>{from}–{to} of {totalEntries}</span>
+          <div className="flex items-center gap-1">
+            <button type="button" disabled={page <= 0} onClick={() => setPage((p) => Math.max(0, p - 1))} className="btn btn-ghost py-1 px-2 disabled:opacity-40">
+              <ChevronLeft size={16} /> Prev
+            </button>
+            <span className="px-2 tabular-nums">Page {page + 1} / {totalPages}</span>
+            <button type="button" disabled={page + 1 >= totalPages} onClick={() => setPage((p) => p + 1)} className="btn btn-ghost py-1 px-2 disabled:opacity-40">
+              Next <ChevronRight size={16} />
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

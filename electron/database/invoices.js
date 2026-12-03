@@ -359,38 +359,52 @@ export function getInvoiceByNumber(invoiceNumber) {
 
 export function listInvoices(filters = {}) {
   const db = getDb();
-  let sql = 'SELECT * FROM invoices WHERE 1=1';
+  let whereSql = ' FROM invoices WHERE 1=1';
   const params = [];
-  if (filters.mode) { sql += ' AND billing_mode = ?'; params.push(filters.mode); }
-  if (filters.customerId) { sql += ' AND customer_id = ?'; params.push(Number(filters.customerId)); }
+  if (filters.mode) { whereSql += ' AND billing_mode = ?'; params.push(filters.mode); }
+  if (filters.customerId) { whereSql += ' AND customer_id = ?'; params.push(Number(filters.customerId)); }
   // Dedicated customer name filter (Sales History customer box)
   const customerQ = String(filters.customerSearch || filters.customer || '').trim();
   if (customerQ) {
-    sql += ' AND customer_name LIKE ?';
+    whereSql += ' AND customer_name LIKE ?';
     params.push(`%${customerQ}%`);
   }
 
   // Invoice number OR product on the bill (not customer)
   const searchQ = String(filters.search || '').trim();
   if (searchQ) {
-    sql += ` AND (invoice_number LIKE ? OR id IN (
+    whereSql += ` AND (invoice_number LIKE ? OR id IN (
       SELECT invoice_id FROM invoice_items WHERE product_name LIKE ?
     ))`;
     const q = `%${searchQ}%`;
     params.push(q, q);
   }
 
-  if (filters.fromDate) { sql += ' AND invoice_date >= ?'; params.push(filters.fromDate); }
-  if (filters.toDate) { sql += ' AND invoice_date <= ?'; params.push(filters.toDate); }
+  if (filters.fromDate) { whereSql += ' AND invoice_date >= ?'; params.push(filters.fromDate); }
+  if (filters.toDate) { whereSql += ' AND invoice_date <= ?'; params.push(filters.toDate); }
 
+  let orderSql;
+  const orderParams = [];
   if (searchQ) {
     const q = `%${searchQ}%`;
-    sql += ` ORDER BY CASE WHEN invoice_number LIKE ? THEN 0 ELSE 1 END, created_at DESC LIMIT 300`;
-    params.push(q);
+    orderSql = ' ORDER BY CASE WHEN invoice_number LIKE ? THEN 0 ELSE 1 END, created_at DESC';
+    orderParams.push(q);
   } else {
-    sql += ' ORDER BY created_at DESC LIMIT 300';
+    orderSql = ' ORDER BY created_at DESC';
   }
-  return db.prepare(sql).all(...params).map(mapInvoice);
+
+  // Pagination: when limit is provided return { items, total }
+  if (filters.limit != null) {
+    const limit = Math.max(1, Math.min(500, Number(filters.limit) || 50));
+    const offset = Math.max(0, Number(filters.offset) || 0);
+    const total = Number(db.prepare(`SELECT COUNT(*) AS c${whereSql}`).get(...params)?.c || 0);
+    const items = db.prepare(`SELECT *${whereSql}${orderSql} LIMIT ? OFFSET ?`).all(...params, ...orderParams, limit, offset).map(mapInvoice);
+    return { items, total };
+  }
+
+  // Default: keep previous behaviour (cap at 300)
+  const sql = `SELECT *${whereSql}${orderSql} LIMIT 300`;
+  return db.prepare(sql).all(...params, ...orderParams).map(mapInvoice);
 }
 
 export function getReturnableInvoice(id) {
