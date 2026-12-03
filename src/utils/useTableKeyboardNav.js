@@ -136,11 +136,11 @@ export function useTableKeyboardNav({
     setRowIndex,
     setActionIndex,
     focusRow,
-    // Strong, clear selected-row highlight (best practice list selection)
+    // Full-row selection class (paired with .pos-table CSS so every cell is highlighted)
     rowClassName: (i) =>
       i === rowIndex
-        ? 'bg-blue-50 shadow-[inset_3px_0_0_0_#1d4ed8] ring-1 ring-inset ring-blue-200'
-        : 'hover:bg-slate-50',
+        ? 'table-row-selected'
+        : '',
     actionClassName: (i, a) =>
       i === rowIndex && actionCount > 0 && a === actionIndex
         ? 'ring-2 ring-blue-500 rounded bg-blue-100 text-blue-700'
