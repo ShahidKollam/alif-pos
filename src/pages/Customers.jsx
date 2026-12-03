@@ -1,15 +1,19 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { Plus, Pencil, X, Banknote, Tag } from 'lucide-react';
+import { Plus, Pencil, X, Banknote, Tag, ChevronLeft, ChevronRight } from 'lucide-react';
 import PageToolbar from '../components/PageToolbar';
 import PersonalPricesModal from '../components/PersonalPricesModal';
 import { api } from '../utils/api';
 import { formatINR } from '../utils/money';
 
 const empty = { name: '', phone: '', address: '', outstanding: '', advance: '' };
+const PAGE_SIZE = 50;
 
 export default function Customers({ showToast }) {
   const [list, setList] = useState([]);
+  const [total, setTotal] = useState(0);
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [page, setPage] = useState(0);
   const [loading, setLoading] = useState(true);
   const [modal, setModal] = useState(null);
   const [form, setForm] = useState(empty);
@@ -20,15 +24,39 @@ export default function Customers({ showToast }) {
   const [payAmount, setPayAmount] = useState('');
   const [payNotes, setPayNotes] = useState('');
   const [payBusy, setPayBusy] = useState(false);
-  const [ppCustomer, setPpCustomer] = useState(null); // personal prices modal
+  const [ppCustomer, setPpCustomer] = useState(null);
+  const [payMatches, setPayMatches] = useState([]);
   const searchInputRef = useRef(null);
+  const debounceRef = useRef(null);
+
+  useEffect(() => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => {
+      setDebouncedSearch(search);
+      setPage(0);
+    }, 280);
+    return () => { if (debounceRef.current) clearTimeout(debounceRef.current); };
+  }, [search]);
 
   const load = useCallback(async () => {
     setLoading(true);
-    try { setList(await api.customers.list({ search: search || undefined })); }
-    catch (e) { showToast(e.message, 'error'); }
+    try {
+      const result = await api.customers.list({
+        search: debouncedSearch || undefined,
+        limit: PAGE_SIZE,
+        offset: page * PAGE_SIZE
+      });
+      if (result && typeof result === 'object' && Array.isArray(result.items)) {
+        setList(result.items);
+        setTotal(Number(result.total) || 0);
+      } else {
+        const rows = Array.isArray(result) ? result : [];
+        setList(rows);
+        setTotal(rows.length);
+      }
+    } catch (e) { showToast(e.message, 'error'); }
     finally { setLoading(false); }
-  }, [search, showToast]);
+  }, [debouncedSearch, page, showToast]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -88,30 +116,30 @@ export default function Customers({ showToast }) {
     return () => window.removeEventListener('keydown', closeOnEscape, true);
   }, [modal, payOpen]);
 
-  // Alt+P — personal prices for the first customer in the current list (or selected search hit)
   useEffect(() => {
     const onKey = (e) => {
       if (!(e.altKey && e.key.toLowerCase() === 'p')) return;
       e.preventDefault();
-      if (list.length === 1) {
-        setPpCustomer(list[0]);
-        return;
-      }
-      if (list.length > 0) {
-        setPpCustomer(list[0]);
-        return;
-      }
+      if (list.length > 0) { setPpCustomer(list[0]); return; }
       showToast('Select a customer first', 'error');
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [list, showToast]);
 
-  const filteredForPay = list.filter((c) => {
-    const q = paySearch.trim().toLowerCase();
-    if (!q) return true;
-    return (c.name || '').toLowerCase().includes(q) || (c.phone || '').toLowerCase().includes(q);
-  });
+  useEffect(() => {
+    if (!payOpen) return;
+    let cancelled = false;
+    const q = paySearch.trim();
+    const t = setTimeout(async () => {
+      try {
+        const result = await api.customers.list({ search: q || undefined, limit: 20, offset: 0 });
+        const rows = result && result.items ? result.items : (Array.isArray(result) ? result : []);
+        if (!cancelled) setPayMatches(rows);
+      } catch { if (!cancelled) setPayMatches([]); }
+    }, 200);
+    return () => { cancelled = true; clearTimeout(t); };
+  }, [paySearch, payOpen]);
 
   const submitPay = async () => {
     if (!payCustomer) { showToast('Select a customer', 'error'); return; }
@@ -125,6 +153,10 @@ export default function Customers({ showToast }) {
     } catch (e) { showToast(e.message, 'error'); }
     finally { setPayBusy(false); }
   };
+
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const from = total === 0 ? 0 : page * PAGE_SIZE + 1;
+  const to = Math.min(total, (page + 1) * PAGE_SIZE);
 
   return (
     <div className="flex flex-col h-full">
@@ -146,7 +178,7 @@ export default function Customers({ showToast }) {
               <tr><td colSpan={6} className="text-center text-slate-400 py-10">No customers</td></tr>
             ) : list.map((c, idx) => (
               <tr key={c.id}>
-                <td className="text-center text-slate-500 font-medium">{idx + 1}</td>
+                <td className="text-center text-slate-500 font-medium">{page * PAGE_SIZE + idx + 1}</td>
                 <td className="font-medium text-black">{c.name}</td>
                 <td>{c.phone || '—'}</td>
                 <td className={`text-right num font-medium ${c.outstanding > 0 ? 'text-amber-700' : ''}`}>{formatINR(c.outstanding)}</td>
@@ -164,6 +196,21 @@ export default function Customers({ showToast }) {
         </table></div>
       </div>
 
+      {!loading && total > 0 && (
+        <div className="flex items-center justify-between px-4 py-2 border-t border-slate-100 bg-white text-sm text-slate-600">
+          <span>{from}–{to} of {total}</span>
+          <div className="flex items-center gap-1">
+            <button type="button" disabled={page <= 0} onClick={() => setPage((p) => Math.max(0, p - 1))} className="btn btn-ghost py-1 px-2 disabled:opacity-40">
+              <ChevronLeft size={16} /> Prev
+            </button>
+            <span className="px-2 tabular-nums">Page {page + 1} / {totalPages}</span>
+            <button type="button" disabled={page + 1 >= totalPages} onClick={() => setPage((p) => p + 1)} className="btn btn-ghost py-1 px-2 disabled:opacity-40">
+              Next <ChevronRight size={16} />
+            </button>
+          </div>
+        </div>
+      )}
+
       {modal && (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40" onClick={() => setModal(null)}>
           <div className="bg-white rounded-[14px] shadow-2xl w-full max-w-md mx-4" onClick={(e) => e.stopPropagation()}>
@@ -178,7 +225,7 @@ export default function Customers({ showToast }) {
               </>)}
               {modal !== 'add' && (<>
                 <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-                  <strong>Payment data warning:</strong> changing balances is a manual correction. The adjustment will be recorded in this customer's ledger.
+                  <strong>Payment data warning:</strong> changing balances is a manual correction. The adjustment will be recorded in this customer&apos;s ledger.
                 </div>
                 <div><label className="text-xs text-slate-500">Old Balance ₹</label><input type="number" min="0" className="field mt-1" value={form.outstanding} onChange={(e) => setForm({ ...form, outstanding: e.target.value })} /></div>
                 <div><label className="text-xs text-slate-500">Advance Balance ₹</label><input type="number" min="0" className="field mt-1" value={form.advance} onChange={(e) => setForm({ ...form, advance: e.target.value })} /></div>
@@ -203,13 +250,13 @@ export default function Customers({ showToast }) {
                 <input className="field mt-1" value={paySearch} onChange={(e) => { setPaySearch(e.target.value); setPayCustomer(null); }} placeholder="Type to search…" autoFocus />
                 {!payCustomer && paySearch.trim() && (
                   <div className="mt-1 border border-[#e5eaf2] rounded-xl max-h-40 overflow-auto">
-                    {filteredForPay.slice(0, 15).map((c) => (
+                    {payMatches.map((c) => (
                       <button key={c.id} type="button" className="w-full text-left px-3 py-2 hover:bg-blue-50 border-b border-slate-50 last:border-0" onClick={() => { setPayCustomer(c); setPaySearch(c.name); setPayAmount(c.outstanding > 0 ? String(c.outstanding) : ''); }}>
                         <div className="font-medium">{c.name}</div>
                         <div className="text-[11px] text-slate-400">{c.phone || '—'} · Old Balance {formatINR(c.outstanding)}</div>
                       </button>
                     ))}
-                    {!filteredForPay.length && <div className="px-3 py-3 text-slate-400 text-center">No match</div>}
+                    {!payMatches.length && <div className="px-3 py-3 text-slate-400 text-center">No match</div>}
                   </div>
                 )}
               </div>
@@ -230,13 +277,7 @@ export default function Customers({ showToast }) {
         </div>
       )}
 
-      <PersonalPricesModal
-        open={!!ppCustomer}
-        customer={ppCustomer}
-        showToast={showToast}
-        onClose={() => setPpCustomer(null)}
-      />
-
+      <PersonalPricesModal open={!!ppCustomer} customer={ppCustomer} showToast={showToast} onClose={() => setPpCustomer(null)} />
     </div>
   );
 }
