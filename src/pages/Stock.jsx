@@ -1,22 +1,55 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import PageToolbar from '../components/PageToolbar';
 import { api } from '../utils/api';
 
+const PAGE_SIZE = 50;
+
 export default function Stock({ showToast }) {
   const [rows, setRows] = useState([]);
+  const [total, setTotal] = useState(0);
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [lowOnly, setLowOnly] = useState(false);
+  const [page, setPage] = useState(0);
   const [loading, setLoading] = useState(true);
   const [adjust, setAdjust] = useState(null);
   const [qty, setQty] = useState('');
   const [notes, setNotes] = useState('');
+  const debounceRef = useRef(null);
+
+  useEffect(() => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => {
+      setDebouncedSearch(search);
+      setPage(0);
+    }, 280);
+    return () => { if (debounceRef.current) clearTimeout(debounceRef.current); };
+  }, [search]);
+
+  useEffect(() => { setPage(0); }, [lowOnly]);
 
   const load = useCallback(async () => {
     setLoading(true);
-    try { setRows(await api.stock.list({ search: search || undefined, lowOnly })); }
-    catch (e) { showToast(e.message, 'error'); }
+    try {
+      const result = await api.stock.list({
+        search: debouncedSearch || undefined,
+        lowOnly,
+        limit: PAGE_SIZE,
+        offset: page * PAGE_SIZE
+      });
+      if (result && typeof result === 'object' && Array.isArray(result.items)) {
+        setRows(result.items);
+        setTotal(Number(result.total) || 0);
+      } else {
+        const list = Array.isArray(result) ? result : [];
+        setRows(list);
+        setTotal(list.length);
+      }
+    } catch (e) { showToast(e.message, 'error'); }
     finally { setLoading(false); }
-  }, [search, lowOnly, showToast]);
+  }, [debouncedSearch, lowOnly, page, showToast]);
+
   useEffect(() => { load(); }, [load]);
   useEffect(() => {
     if (!adjust) return undefined;
@@ -33,6 +66,10 @@ export default function Stock({ showToast }) {
       showToast('Stock updated', 'success'); setAdjust(null); setQty(''); setNotes(''); load();
     } catch (e) { showToast(e.message, 'error'); }
   };
+
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const from = total === 0 ? 0 : page * PAGE_SIZE + 1;
+  const to = Math.min(total, (page + 1) * PAGE_SIZE);
 
   return (
     <div className="flex flex-col h-full">
@@ -51,7 +88,7 @@ export default function Stock({ showToast }) {
               <tr><td colSpan={5} className="text-center text-slate-400 py-10">No stock rows</td></tr>
             ) : rows.map((r, idx) => (
               <tr key={r.id}>
-                <td className="text-center text-slate-500 font-medium">{idx + 1}</td>
+                <td className="text-center text-slate-500 font-medium">{page * PAGE_SIZE + idx + 1}</td>
                 <td className="font-medium text-black">{r.name}{r.isLowStock && <span className="badge badge-amber ml-2">Low</span>}</td>
                 <td className="text-right font-semibold">{r.currentStock}</td>
                 <td className="text-right text-slate-500">{r.minStockLevel}</td>
@@ -61,6 +98,20 @@ export default function Stock({ showToast }) {
           </tbody>
         </table></div>
       </div>
+      {!loading && total > 0 && (
+        <div className="flex items-center justify-between px-4 py-2 border-t border-slate-100 bg-white text-sm text-slate-600">
+          <span>{from}–{to} of {total}</span>
+          <div className="flex items-center gap-1">
+            <button type="button" disabled={page <= 0} onClick={() => setPage((p) => Math.max(0, p - 1))} className="btn btn-ghost py-1 px-2 disabled:opacity-40">
+              <ChevronLeft size={16} /> Prev
+            </button>
+            <span className="px-2 tabular-nums">Page {page + 1} / {totalPages}</span>
+            <button type="button" disabled={page + 1 >= totalPages} onClick={() => setPage((p) => p + 1)} className="btn btn-ghost py-1 px-2 disabled:opacity-40">
+              Next <ChevronRight size={16} />
+            </button>
+          </div>
+        </div>
+      )}
       {adjust && (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40" onClick={() => setAdjust(null)}>
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm mx-4 p-5" onClick={(e) => e.stopPropagation()}>
