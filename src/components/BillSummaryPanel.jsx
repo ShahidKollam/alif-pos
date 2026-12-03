@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { Save, MessageCircle, Printer, Eye } from 'lucide-react';
 import { formatINR } from '../utils/money';
 
@@ -34,11 +34,25 @@ export default function BillSummaryPanel({
   onPrint,
   onPreview
 }) {
+  const actionRefs = useRef([]);
+  const summaryRef = useRef(null);
+
+  useEffect(() => {
+    const focusNextControl = () => {
+      const controls = Array.from(summaryRef.current?.querySelectorAll('[data-billing-summary-focus]') || [])
+        .filter((control) => !control.disabled);
+      if (!controls.length) return;
+      const activeIndex = controls.indexOf(document.activeElement);
+      controls[Math.min(activeIndex + 1, controls.length - 1)]?.focus();
+    };
+    window.addEventListener('alif:focus-next-billing-summary-control', focusNextControl);
+    return () => window.removeEventListener('alif:focus-next-billing-summary-control', focusNextControl);
+  }, []);
+
   if (!tab) return null;
 
   const payMethod = tab.payMethod || 'cash';
   const discountType = tab.discountType || 'amount';
-  const actionRefs = useRef([]);
 
   function onActionKeyDown(event, index) {
     if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
@@ -95,7 +109,7 @@ export default function BillSummaryPanel({
   }
 
   return (
-    <aside className="w-[300px] xl:w-[320px] shrink-0 border-l border-[#cbd5e1] bg-white flex flex-col overflow-hidden">
+    <aside ref={summaryRef} className="w-[300px] xl:w-[320px] shrink-0 border-l border-[#cbd5e1] bg-white flex flex-col overflow-hidden">
       <div className="px-3 py-2 border-b border-[#cbd5e1] bg-[#dbe7f8]">
         <div className="text-[11px] font-bold text-black uppercase tracking-wide">Bill summary</div>
         <div className="text-xs text-black/70 font-medium truncate">
@@ -112,6 +126,7 @@ export default function BillSummaryPanel({
                 role="group"
                 aria-label="Discount type"
                 tabIndex={0}
+                data-billing-summary-focus
                 onKeyDown={onDiscountSegKey}
                 className="flex rounded-md border border-slate-200 overflow-hidden h-[28px] bg-white shrink-0 outline-none focus:ring-2 focus:ring-blue-300"
                 title="← → or ↑ ↓ to switch · ₹ / %"
@@ -134,6 +149,7 @@ export default function BillSummaryPanel({
                 min="0"
                 max={discountType === 'percent' ? 100 : undefined}
                 step="0.01"
+                data-billing-summary-focus
                 value={tab.discount}
                 onChange={(e) => onUpdateTab({ discount: e.target.value, amountEdited: false })}
                 className="field rounded-md w-[88px] text-right"
@@ -162,6 +178,7 @@ export default function BillSummaryPanel({
               role="group"
               aria-label="Pay method"
               tabIndex={0}
+              data-billing-summary-focus
               onKeyDown={onPaySegKey}
               className="flex rounded-md border border-slate-200 overflow-hidden h-[30px] bg-white shrink-0 outline-none focus:ring-2 focus:ring-blue-300"
               title="← → or ↑ ↓ · C cash · U UPI · B both"
@@ -183,6 +200,7 @@ export default function BillSummaryPanel({
               <input
                 type="number"
                 min="0"
+                data-billing-summary-focus
                 value={tab.amountReceived}
                 onChange={(e) => onUpdateTab({ amountReceived: e.target.value, amountEdited: true })}
                 className="field"
@@ -196,6 +214,7 @@ export default function BillSummaryPanel({
                   <input
                     type="number"
                     min="0"
+                    data-billing-summary-focus
                     value={tab.cashAmount ?? ''}
                     onChange={(e) => {
                       const cashAmount = e.target.value;
@@ -211,6 +230,7 @@ export default function BillSummaryPanel({
                   <input
                     type="number"
                     min="0"
+                    data-billing-summary-focus
                     value={tab.upiAmount ?? ''}
                     onChange={(e) => {
                       const upiAmount = e.target.value;
@@ -227,6 +247,7 @@ export default function BillSummaryPanel({
                   <label className="flex items-center gap-2 text-xs text-black font-medium flex-1">
                     <input
                       type="checkbox"
+                    data-billing-summary-focus
                       checked={!!tab.applyAdvance}
                       onChange={(e) => onUpdateTab({ applyAdvance: e.target.checked, amountEdited: false })}
                     />
@@ -248,6 +269,7 @@ export default function BillSummaryPanel({
               <label className="flex items-center gap-2 text-xs text-black font-medium flex-1">
                 <input
                   type="checkbox"
+                  data-billing-summary-focus
                   checked={!!tab.applyAdvance}
                   onChange={(e) => onUpdateTab({ applyAdvance: e.target.checked, amountEdited: false })}
                 />
@@ -267,6 +289,7 @@ export default function BillSummaryPanel({
               <label className="flex items-center gap-2 text-xs text-black font-medium">
                 <input
                   type="checkbox"
+                  data-billing-summary-focus
                   checked={tab.treatExcessAsAdvance}
                   onChange={(e) => onUpdateTab({ treatExcessAsAdvance: e.target.checked })}
                 />
@@ -280,6 +303,7 @@ export default function BillSummaryPanel({
         <button
           ref={(el) => { actionRefs.current[0] = el; }}
           type="button"
+          data-billing-summary-focus
           className="btn btn-primary w-full py-2.5"
           onClick={onSave}
           disabled={saving || !hasItems}
@@ -290,6 +314,7 @@ export default function BillSummaryPanel({
         <button
           ref={(el) => { actionRefs.current[1] = el; }}
           type="button"
+          data-billing-summary-focus
           className="btn btn-ghost w-full"
           onClick={onPreview}
           disabled={!hasItems}
@@ -301,6 +326,7 @@ export default function BillSummaryPanel({
         <button
           ref={(el) => { actionRefs.current[2] = el; }}
           type="button"
+          data-billing-summary-focus
           className="btn btn-ghost w-full"
           onClick={onWhatsApp}
           disabled={!hasItems}
@@ -311,6 +337,7 @@ export default function BillSummaryPanel({
         <button
           ref={(el) => { actionRefs.current[3] = el; }}
           type="button"
+          data-billing-summary-focus
           className="btn btn-ghost w-full"
           disabled={!hasItems}
           onClick={onPrint}

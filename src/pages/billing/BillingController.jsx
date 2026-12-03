@@ -113,11 +113,19 @@ export default function Billing({ showToast }) {
 
   useEffect(() => {
     const onNew = () => addTab();
-    const onNewSearch = () => addTab({ focus: 'billNo' });
+    const onNewSearch = () => {
+      if ((tab.items || []).some((item) => item.productId)) {
+        addTab({ focus: 'billNo' });
+        return;
+      }
+      billNoInputRef.current?.focus();
+      billNoInputRef.current?.select?.();
+    };
     const onSave = () => saveBill();
     const onWhatsApp = () => shareWhatsApp();
     const onPrint = () => printBill();
     const onAddCust = () => openAddCustomer();
+    const onFocusCustomer = () => customerInputRef.current?.focus();
     const onLast = () => openLastSavedBill();
     const onReturn = () => setReturnOpen(true);
     const onRemoveCurrentItem = () => {
@@ -141,16 +149,12 @@ export default function Billing({ showToast }) {
     window.addEventListener('alif:whatsapp-bill', onWhatsApp);
     window.addEventListener('alif:print-bill', onPrint);
     window.addEventListener('alif:open-add-customer', onAddCust);
+    window.addEventListener('alif:focus-billing-customer', onFocusCustomer);
     window.addEventListener('alif:open-last-bill', onLast);
     window.addEventListener('alif:open-return', onReturn);
     window.addEventListener('alif:remove-current-billing-item', onRemoveCurrentItem);
     const key = (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 't') { e.preventDefault(); addTab(); }
-      // F4 — POS-style bill recall: new tab focused on bill number input
-      if (e.key === 'F4' && !e.ctrlKey && !e.metaKey && !e.altKey) {
-        e.preventDefault();
-        addTab({ focus: 'billNo' });
-      }
       if (e.key === 'F7' && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault();
         if (filledItems.length) setPreviewOpen(true);
@@ -175,6 +179,7 @@ export default function Billing({ showToast }) {
       window.removeEventListener('alif:whatsapp-bill', onWhatsApp);
       window.removeEventListener('alif:print-bill', onPrint);
       window.removeEventListener('alif:open-add-customer', onAddCust);
+      window.removeEventListener('alif:focus-billing-customer', onFocusCustomer);
       window.removeEventListener('alif:open-last-bill', onLast);
       window.removeEventListener('alif:open-return', onReturn);
       window.removeEventListener('alif:remove-current-billing-item', onRemoveCurrentItem);
@@ -280,7 +285,7 @@ export default function Billing({ showToast }) {
       }
     }
     const patch = {
-      savedInvoiceId: inv.id, invoiceNo: inv.invoiceNumber, billMode: inv.billingMode === 'retail' ? 'retail' : 'wholesale',
+      savedInvoiceId: inv.id, invoiceNo: inv.invoiceNumber, invoiceDate: inv.invoiceDate || null, billMode: inv.billingMode === 'retail' ? 'retail' : 'wholesale',
       customerId: inv.customerId || null, customerName: inv.customerName || '', customerQuery: inv.customerName || '',
       customerPhone: phone, customerOutstanding: outstanding, customerAdvance: inv.advanceApplied || advance, discount: inv.discount || 0, discountType: 'amount',
       amountReceived: inv.amountReceived != null ? String(inv.amountReceived) : '', amountEdited: true, applyAdvance: Number(inv.advanceApplied) > 0, notes: inv.notes || '', items,
@@ -465,6 +470,7 @@ export default function Billing({ showToast }) {
       }
       const result = await api.invoices.save({
         invoiceId: tab.savedInvoiceId || undefined,
+        invoiceDate: tab.invoiceDate || undefined,
         billingMode: tab.billMode === 'retail' ? 'retail' : 'wholesale',
         customerId: tab.customerId, customerName: tab.customerName, discount: discountVal, amountReceived: received,
         paymentMethod: tab.payMethod || 'cash',
@@ -484,7 +490,8 @@ export default function Billing({ showToast }) {
       // Refresh Old Balance / Advance on this tab so cleared balances do not reappear
       const balPatch = {
         savedInvoiceId: result.id,
-        invoiceNo: result.invoiceNumber
+        invoiceNo: result.invoiceNumber,
+        invoiceDate: result.invoiceDate || tab.invoiceDate || null
       };
       if (result.customerOutstanding != null) balPatch.customerOutstanding = result.customerOutstanding;
       if (result.customerAdvance != null) balPatch.customerAdvance = result.customerAdvance;
@@ -726,7 +733,10 @@ export default function Billing({ showToast }) {
     if (showAddCustInList) opts.push({ kind: 'add' });
     return opts;
   })();
-  const invoiceDate = new Date().toLocaleDateString('en-GB');
+  const invoiceDate = (() => {
+    const value = tab.invoiceDate ? new Date(String(tab.invoiceDate).replace(' ', 'T')) : new Date();
+    return Number.isNaN(value.getTime()) ? new Date().toLocaleDateString('en-GB') : value.toLocaleDateString('en-GB');
+  })();
 
   return (
     <div className="billing-page flex flex-col h-full bg-[#eef2f7] min-h-0">
@@ -737,7 +747,7 @@ export default function Billing({ showToast }) {
             <div className="col-span-12 md:col-span-4">
               <label className="block text-[11px] font-bold text-black mb-0.5">Customer</label>
               <div className="relative">
-                <input ref={customerInputRef} type="text" className="field bg-white pr-9" placeholder="Search name or phone…"
+                <input ref={customerInputRef} data-billing-customer-search type="text" className="field bg-white pr-9" placeholder="Search name or phone…"
                   value={tab.customerQuery != null ? tab.customerQuery : tab.customerName || ''}
                   onChange={(e) => { updateTab(tab.id, { customerQuery: e.target.value, customerId: null, customerName: '', customerPhone: '', customerOutstanding: 0, customerAdvance: 0 }); setShowCust(true); setCustHighlight(0); }}
                   onFocus={() => { setShowCust(true); setCustHighlight(0); }} onBlur={() => setTimeout(() => setShowCust(false), 180)}
@@ -898,7 +908,7 @@ export default function Billing({ showToast }) {
             <label className="block text-[11px] font-bold text-black mb-0.5">Notes</label>
             <textarea className="field bg-white min-h-[48px] resize-y" placeholder="Thank you for your business!" value={tab.notes || ''} onChange={(e) => updateTab(tab.id, { notes: e.target.value })} />
           </div>
-          <p className="text-[10px] text-black/45 shrink-0 pb-1">Bill no. Enter to load · F4 new tab → bill no. · Ctrl+T / F8 new → customer · Ctrl+W close · Alt+1 last bill · F1 help</p>
+          <p className="text-[10px] text-black/45 shrink-0 pb-1">Bill no. Enter to load · F4 bill no. / new tab when items exist · Ctrl+T / F8 new → customer · Ctrl+W close · Alt+1 last bill · F1 help</p>
         </div>
 
         <BillSummaryPanel

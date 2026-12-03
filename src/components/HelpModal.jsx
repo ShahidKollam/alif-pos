@@ -3,9 +3,8 @@ import { X } from 'lucide-react';
 
 const globalShortcuts = [
   { key: 'F1', desc: 'Help (this window)' },
-  { key: 'F2', desc: 'Products page + Add product' },
-  { key: 'F3', desc: 'Add customer (Billing or Customers)' },
-  { key: 'F4', desc: 'New tab - Bill no. (search/recall saved bill)' },
+  { key: 'F3', desc: 'Billing: focus Customer, then add customer; Customers: add customer' },
+  { key: 'F4', desc: 'Bill no. search; opens a new tab only when the current bill has items' },
   { key: 'F7', desc: 'Preview current bill (Billing)' },
   { key: 'F8', desc: 'Billing / New bill tab - focus Customer' },
   { key: 'F9', desc: 'Remove the focused item (Billing)' },
@@ -37,6 +36,7 @@ const billingShortcuts = [
   { key: '/', desc: 'Focus return search (Return modal)' },
   { key: 'Alt+V', desc: 'Focus first verification tick (Billing)' },
   { key: 'F9', desc: 'Remove the item whose product, quantity, tick, or rate field is focused' },
+  { key: 'F2', desc: 'Start at Discount, then advance through Bill Summary controls to Print Bill' },
 ];
 
 function ShortcutList({ title, shortcuts }) {

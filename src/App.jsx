@@ -78,10 +78,22 @@ export default function App() {
   useEffect(() => {
     const handler = (e) => {
       if (e.key === 'F1') { e.preventDefault(); setShowHelp(true); return; }
-      if (e.key === 'F2') { e.preventDefault(); setPage('products'); window.dispatchEvent(new CustomEvent('alif:open-add-product')); return; }
+      if (e.key === 'F2') {
+        if (page === 'billing') {
+          e.preventDefault();
+          window.dispatchEvent(new CustomEvent('alif:focus-next-billing-summary-control'));
+        }
+        return;
+      }
       if (e.key === 'F3') {
         e.preventDefault();
-        if (page === 'billing') window.dispatchEvent(new CustomEvent('alif:open-add-customer'));
+        if (page === 'billing') {
+          if (document.activeElement?.matches('[data-billing-customer-search]')) {
+            window.dispatchEvent(new CustomEvent('alif:open-add-customer'));
+          } else {
+            window.dispatchEvent(new CustomEvent('alif:focus-billing-customer'));
+          }
+        }
         else { setPage('customers'); window.dispatchEvent(new CustomEvent('alif:open-add-customer')); }
         return;
       }
@@ -117,8 +129,12 @@ export default function App() {
       }
       if (e.key === 'F4') {
         e.preventDefault();
-        setPage('billing');
-        setTimeout(() => window.dispatchEvent(new CustomEvent('alif:new-bill-search')), 50);
+        if (page === 'billing') {
+          window.dispatchEvent(new CustomEvent('alif:new-bill-search'));
+        } else {
+          setPage('billing');
+          setTimeout(() => window.dispatchEvent(new CustomEvent('alif:new-bill-search')), 50);
+        }
         return;
       }
       if (e.key === 'F8') { e.preventDefault(); setPage('billing'); window.dispatchEvent(new CustomEvent('alif:new-bill')); return; }

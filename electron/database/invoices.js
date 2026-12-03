@@ -213,6 +213,7 @@ export function saveInvoice(data) {
       return {
         id: existingId,
         invoiceNumber,
+        invoiceDate,
         total: fromPaise(totalPaise),
         balanceDue: fromPaise(balanceDuePaise),
         updated: true
@@ -301,6 +302,7 @@ export function saveInvoice(data) {
     return {
       id: invoiceId,
       invoiceNumber,
+      invoiceDate,
       total: fromPaise(totalPaise),
       balanceDue: fromPaise(balanceDuePaise),
       updated: false,

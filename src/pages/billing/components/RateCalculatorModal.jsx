@@ -1,4 +1,4 @@
-import { useEffect, useCallback, useState } from 'react';
+import { useEffect, useCallback, useRef, useState } from 'react';
 import { X, Calculator } from 'lucide-react';
 
 /**
@@ -16,6 +16,7 @@ export default function RateCalculatorModal({
   const [prev, setPrev] = useState(null);
   const [op, setOp] = useState(null);
   const [fresh, setFresh] = useState(true);
+  const keyRefs = useRef([]);
 
   useEffect(() => {
     if (!open) return;
@@ -25,6 +26,8 @@ export default function RateCalculatorModal({
     setPrev(null);
     setOp(null);
     setFresh(true);
+    const focusFirstKey = setTimeout(() => keyRefs.current[0]?.focus(), 0);
+    return () => clearTimeout(focusFirstKey);
   }, [open, initialValue]);
 
   const applyOp = useCallback((a, b, operator) => {
@@ -128,6 +131,9 @@ export default function RateCalculatorModal({
         handleApply();
         return;
       }
+      if (e.key === 'Enter' && keyRefs.current.includes(document.activeElement)) {
+        return;
+      }
       if (e.key === 'Enter') {
         e.preventDefault();
         equals();
@@ -162,7 +168,7 @@ export default function RateCalculatorModal({
   if (!open) return null;
 
   const btn =
-    'h-[52px] min-h-[52px] rounded-lg font-bold text-lg transition-colors select-none active:scale-[0.98]';
+    'h-[56px] min-h-[56px] rounded-lg font-bold text-lg transition-colors select-none active:scale-[0.98]';
   const numBtn = `${btn} bg-white border border-slate-300 text-black hover:bg-slate-50`;
   const opBtn = `${btn} bg-slate-100 border border-slate-300 text-slate-900 hover:bg-slate-200 text-xl`;
   const fnBtn = `${btn} bg-slate-50 border border-slate-300 text-slate-700 hover:bg-slate-100`;
@@ -198,16 +204,25 @@ export default function RateCalculatorModal({
       { label: '=', action: equals, className: 'hidden', hidden: true },
     ],
   ];
+  const keypadKeys = keys.flat().filter((key) => !key.hidden);
+
+  function moveKeyFocus(index, direction) {
+    const step = direction === 'ArrowLeft' ? -1
+      : direction === 'ArrowRight' ? 1
+        : direction === 'ArrowUp' ? -4 : 4;
+    const nextIndex = (index + step + keypadKeys.length) % keypadKeys.length;
+    keyRefs.current[nextIndex]?.focus();
+  }
 
   return (
     <div
-      className="fixed inset-0 z-[80] flex items-center justify-center bg-black/40 p-4"
+      className="fixed inset-0 z-[80] flex items-center justify-end bg-black/55 py-4 pl-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="rate-calc-title"
       onMouseDown={(e) => { if (e.target === e.currentTarget) onClose?.(); }}
     >
-      <div className="bg-white rounded-xl shadow-xl border border-slate-200 w-full max-w-[360px] overflow-hidden">
+      <div className="bg-white rounded-l-xl shadow-2xl border border-slate-200 w-[300px] xl:w-[320px] max-w-[calc(100vw-1rem)] overflow-hidden">
         <div className="px-4 py-3 border-b border-slate-100 bg-slate-50 flex items-start justify-between gap-2">
           <div className="min-w-0">
             <div id="rate-calc-title" className="text-sm font-bold text-black flex items-center gap-1.5">
@@ -233,18 +248,25 @@ export default function RateCalculatorModal({
             <div className="text-[10px] uppercase tracking-wide text-slate-400 font-semibold mb-0.5">
               {op && prev != null ? `${prev} ${op === '*' ? '×' : op === '/' ? '÷' : op}` : 'Value'}
             </div>
-            <div className="text-3xl font-bold tabular-nums text-black tracking-tight break-all leading-none">
+            <div className="text-[2rem] font-bold tabular-nums text-black tracking-tight break-all leading-none">
               {display}
             </div>
           </div>
         </div>
 
         <div className="px-4 pb-3 grid grid-cols-4 gap-1.5">
-          {keys.flat().filter((k) => !k.hidden).map((k, i) => (
+          {keypadKeys.map((k, i) => (
             <button
               key={`${k.label}-${i}`}
               type="button"
+              ref={(element) => { keyRefs.current[i] = element; }}
               onClick={k.action}
+              onKeyDown={(event) => {
+                if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
+                event.preventDefault();
+                event.stopPropagation();
+                moveKeyFocus(i, event.key);
+              }}
               className={`${k.className}${k.span === 2 ? ' col-span-2' : ''}`}
             >
               {k.label}

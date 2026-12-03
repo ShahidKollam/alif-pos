@@ -183,6 +183,7 @@ function getProductRows(ctx) {
     name: String(item.productName || '').trim(),
     rate: fmtNum(rateOf(item)),
     qty: String(Number(item.quantity) || 0),
+    verified: !!item.verified,
     amount: fmtNum(itemAmount(item)),
   }));
 }
@@ -232,7 +233,7 @@ export function buildWhatsAppText(ctx) {
     lines.push('(No products - balance payment)');
   } else {
     products.forEach((product) => {
-      const name = `${product.no}. ${product.name}`;
+      const name = `${product.no}. ${product.name}${product.verified ? ' ✓' : ''}`;
 
       const details =
         `${product.rate} x ${product.qty} = ${product.amount}`;
@@ -369,6 +370,7 @@ export function buildPrintHtml(ctx) {
           <col class="col-name" />
           <col class="col-rate" />
           <col class="col-qty" />
+          <col class="col-verified" />
           <col class="col-amount" />
         </colgroup>
 
@@ -378,6 +380,7 @@ export function buildPrintHtml(ctx) {
             <th class="left">Item</th>
             <th class="right">Rate</th>
             <th class="right">Qty</th>
+            <th class="right">✓</th>
             <th class="right">Amount</th>
           </tr>
         </thead>
@@ -397,6 +400,10 @@ export function buildPrintHtml(ctx) {
 
               <td class="right numeric">
                 ${esc(product.qty)}
+              </td>
+
+              <td class="right numeric">
+                ${product.verified ? '&#10003;' : ''}
               </td>
 
               <td class="right numeric">
@@ -542,19 +549,23 @@ export function buildPrintHtml(ctx) {
     }
 
     .col-name {
-      width: 33%;
+      width: 28%;
     }
 
     .col-rate {
-      width: 19%;
+      width: 18%;
     }
 
     .col-qty {
-      width: 15%;
+      width: 14%;
+    }
+
+    .col-verified {
+      width: 8%;
     }
 
     .col-amount {
-      width: 26%;
+      width: 25%;
     }
 
     .products th {

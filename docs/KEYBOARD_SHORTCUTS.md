@@ -7,9 +7,8 @@ Reference for cashiers and for the in-app Help window (**F1**).
 | Shortcut | Action |
 |----------|--------|
 | **F1** | Open Help |
-| **F2** | Go to Products and open **Add product** |
-| **F3** | Open **Add customer** (Billing page modal, or Customers page) |
-| **F4** | New tab → focus **Bill no.** (search/recall saved bill) |
+| **F3** | Billing: first press focuses Customer search; second press there opens **Add customer**. Customers page: opens **Add customer**. |
+| **F4** | Focus **Bill no.** to search/recall; opens a new tab only when the current bill has items |
 | **F7** | Preview the current bill on Billing |
 | **F8** | Go to Billing / new bill tab with cursor on **Customer** |
 | **F9** | Remove the currently focused item on Billing; elsewhere, open **Receive payment** on Customers |
@@ -47,6 +46,7 @@ Reference for cashiers and for the in-app Help window (**F1**).
 | **Enter** on qty | Move to product name on the next row |
 | **↑ / ↓** on summary actions | Move between Save, Preview, WhatsApp, and Print |
 | **Alt+V** | Focus the first item’s verification tick; use **↑ / ↓** to move between ticks |
+| **F2** | Start at Discount, then move through each Bill Summary control up to **Print Bill** |
 | **F9** | Remove the item whose product, quantity, verification tick, or rate input has the cursor |
 | **Delete** / row trash | Remove a line |
 
