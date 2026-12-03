@@ -1,33 +1,66 @@
-import { useState, useEffect, useCallback } from 'react';
-import { Plus, Pencil, Power, X } from 'lucide-react';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { Plus, Pencil, Power, X, ChevronLeft, ChevronRight } from 'lucide-react';
 import PageToolbar from '../components/PageToolbar';
 import { api } from '../utils/api';
 import { formatINR } from '../utils/money';
 
 const empty = { name: '', productCode: '', category: 'General', unit: 'piece', purchaseCost: '', wholesalePrice: '', retailPrice: '', mrp: '', openingStock: 0, minStockLevel: 0 };
+const PAGE_SIZE = 50;
 
 export default function Products({ showToast }) {
   const [products, setProducts] = useState([]);
+  const [total, setTotal] = useState(0);
   const [categories, setCategories] = useState([]);
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('');
   const [showInactive, setShowInactive] = useState(false);
+  const [page, setPage] = useState(0);
   const [loading, setLoading] = useState(true);
   const [modal, setModal] = useState(null);
   const [form, setForm] = useState(empty);
   const [saving, setSaving] = useState(false);
+  const debounceRef = useRef(null);
+
+  // Debounce search input
+  useEffect(() => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => {
+      setDebouncedSearch(search);
+      setPage(0);
+    }, 280);
+    return () => { if (debounceRef.current) clearTimeout(debounceRef.current); };
+  }, [search]);
+
+  // Reset page when filters change
+  useEffect(() => { setPage(0); }, [categoryFilter, showInactive]);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [list, cats] = await Promise.all([
-        api.products.list({ search: search || undefined, category: categoryFilter || undefined, activeOnly: !showInactive }),
+      const [result, cats] = await Promise.all([
+        api.products.list({
+          search: debouncedSearch || undefined,
+          category: categoryFilter || undefined,
+          activeOnly: !showInactive,
+          limit: PAGE_SIZE,
+          offset: page * PAGE_SIZE
+        }),
         api.products.categories()
       ]);
-      setProducts(list); setCategories(cats);
+      if (result && typeof result === 'object' && Array.isArray(result.items)) {
+        setProducts(result.items);
+        setTotal(Number(result.total) || 0);
+      } else {
+        // Backward-compatible if backend returns plain array
+        const list = Array.isArray(result) ? result : [];
+        setProducts(list);
+        setTotal(list.length);
+      }
+      setCategories(cats);
     } catch (e) { showToast(e.message || 'Failed to load', 'error'); }
     finally { setLoading(false); }
-  }, [search, categoryFilter, showInactive, showToast]);
+  }, [debouncedSearch, categoryFilter, showInactive, page, showToast]);
 
   useEffect(() => { load(); }, [load]);
   useEffect(() => {
@@ -71,6 +104,10 @@ export default function Products({ showToast }) {
     finally { setSaving(false); }
   };
 
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const from = total === 0 ? 0 : page * PAGE_SIZE + 1;
+  const to = Math.min(total, (page + 1) * PAGE_SIZE);
+
   return (
     <div className="flex flex-col h-full">
       <PageToolbar
@@ -96,11 +133,13 @@ export default function Products({ showToast }) {
             <th className="text-right">Wholesale</th><th className="text-right">Retail</th><th className="text-right">MRP</th><th className="text-right">Cost</th><th>Status</th><th></th>
           </tr></thead>
           <tbody>
-            {loading ? <tr><td colSpan={11} className="text-center text-slate-400 py-10">Loading…</td></tr>
-              : products.length === 0 ? <tr><td colSpan={11} className="text-center text-slate-400 py-10">No products</td></tr>
-              : products.map((p, idx) => (
+            {loading ? (
+              <tr><td colSpan={11} className="text-center text-slate-400 py-10">Loading products…</td></tr>
+            ) : products.length === 0 ? (
+              <tr><td colSpan={11} className="text-center text-slate-400 py-10">No products</td></tr>
+            ) : products.map((p, idx) => (
                 <tr key={p.id} className={!p.isActive ? 'opacity-50' : ''}>
-                  <td className="text-center text-slate-500 font-medium">{idx + 1}</td>
+                  <td className="text-center text-slate-500 font-medium">{page * PAGE_SIZE + idx + 1}</td>
                   <td className="font-medium text-black">{p.name}{p.isLowStock && <span className="badge badge-amber ml-2">Low</span>}</td>
                   <td className="font-mono text-xs text-slate-500">{p.productCode || '—'}</td>
                   <td className="text-xs text-slate-600">{p.category || '—'}</td>
@@ -121,6 +160,31 @@ export default function Products({ showToast }) {
           </tbody>
         </table></div>
       </div>
+      {/* Pagination footer */}
+      {!loading && total > 0 && (
+        <div className="flex items-center justify-between px-4 py-2 border-t border-slate-100 bg-white text-sm text-slate-600">
+          <span>{from}–{to} of {total}</span>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              disabled={page <= 0}
+              onClick={() => setPage((p) => Math.max(0, p - 1))}
+              className="btn btn-ghost py-1 px-2 disabled:opacity-40"
+            >
+              <ChevronLeft size={16} /> Prev
+            </button>
+            <span className="px-2 tabular-nums">Page {page + 1} / {totalPages}</span>
+            <button
+              type="button"
+              disabled={page + 1 >= totalPages}
+              onClick={() => setPage((p) => p + 1)}
+              className="btn btn-ghost py-1 px-2 disabled:opacity-40"
+            >
+              Next <ChevronRight size={16} />
+            </button>
+          </div>
+        </div>
+      )}
       {modal && (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40" onClick={() => setModal(null)}>
           <div className="bg-white rounded-[14px] shadow-2xl w-full max-w-lg mx-4 overflow-hidden" onClick={(e) => e.stopPropagation()}>

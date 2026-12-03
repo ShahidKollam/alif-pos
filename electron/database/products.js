@@ -23,9 +23,8 @@ function mapProduct(row) {
   };
 }
 
-export function listProducts(filters = {}) {
-  const db = getDb();
-  let sql = 'SELECT * FROM products WHERE 1=1';
+function buildProductFilters(filters = {}) {
+  let sql = ' FROM products WHERE 1=1';
   const params = [];
   if (filters.activeOnly !== false) {
     sql += ' AND is_active = 1';
@@ -39,8 +38,24 @@ export function listProducts(filters = {}) {
     const q = `%${String(filters.search).trim().toLowerCase()}%`;
     params.push(q, q);
   }
-  sql += ' ORDER BY name COLLATE NOCASE ASC';
-  return db.prepare(sql).all(...params).map(mapProduct);
+  return { sql, params };
+}
+
+export function listProducts(filters = {}) {
+  const db = getDb();
+  const { sql: whereSql, params } = buildProductFilters(filters);
+  const orderSql = ' ORDER BY name COLLATE NOCASE ASC';
+
+  // Pagination: when limit is provided return { items, total }
+  if (filters.limit != null) {
+    const limit = Math.max(1, Math.min(500, Number(filters.limit) || 50));
+    const offset = Math.max(0, Number(filters.offset) || 0);
+    const total = Number(db.prepare(`SELECT COUNT(*) AS c${whereSql}`).get(...params)?.c || 0);
+    const items = db.prepare(`SELECT *${whereSql}${orderSql} LIMIT ? OFFSET ?`).all(...params, limit, offset).map(mapProduct);
+    return { items, total };
+  }
+
+  return db.prepare(`SELECT *${whereSql}${orderSql}`).all(...params).map(mapProduct);
 }
 
 export function getProduct(id) {

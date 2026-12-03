@@ -6,13 +6,16 @@ export default function Stock({ showToast }) {
   const [rows, setRows] = useState([]);
   const [search, setSearch] = useState('');
   const [lowOnly, setLowOnly] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [adjust, setAdjust] = useState(null);
   const [qty, setQty] = useState('');
   const [notes, setNotes] = useState('');
 
   const load = useCallback(async () => {
+    setLoading(true);
     try { setRows(await api.stock.list({ search: search || undefined, lowOnly })); }
     catch (e) { showToast(e.message, 'error'); }
+    finally { setLoading(false); }
   }, [search, lowOnly, showToast]);
   useEffect(() => { load(); }, [load]);
   useEffect(() => {
@@ -42,7 +45,11 @@ export default function Stock({ showToast }) {
         <div className="pos-table-wrap"><table className="pos-table">
           <thead><tr><th className="text-center" style={{ width: 40 }}>#</th><th>Product</th><th className="text-right">Stock</th><th className="text-right">Min</th><th></th></tr></thead>
           <tbody>
-            {rows.map((r, idx) => (
+            {loading ? (
+              <tr><td colSpan={5} className="text-center text-slate-400 py-10">Loading stock…</td></tr>
+            ) : rows.length === 0 ? (
+              <tr><td colSpan={5} className="text-center text-slate-400 py-10">No stock rows</td></tr>
+            ) : rows.map((r, idx) => (
               <tr key={r.id}>
                 <td className="text-center text-slate-500 font-medium">{idx + 1}</td>
                 <td className="font-medium text-black">{r.name}{r.isLowStock && <span className="badge badge-amber ml-2">Low</span>}</td>
@@ -51,7 +58,6 @@ export default function Stock({ showToast }) {
                 <td><button className="btn btn-ghost text-xs py-1" onClick={() => setAdjust(r)}>Adjust</button></td>
               </tr>
             ))}
-            {!rows.length && <tr><td colSpan={5} className="text-center text-slate-400 py-10">No stock rows</td></tr>}
           </tbody>
         </table></div>
       </div>

@@ -10,6 +10,7 @@ const empty = { name: '', phone: '', address: '', outstanding: '', advance: '' }
 export default function Customers({ showToast }) {
   const [list, setList] = useState([]);
   const [search, setSearch] = useState('');
+  const [loading, setLoading] = useState(true);
   const [modal, setModal] = useState(null);
   const [form, setForm] = useState(empty);
   const [saving, setSaving] = useState(false);
@@ -23,8 +24,10 @@ export default function Customers({ showToast }) {
   const searchInputRef = useRef(null);
 
   const load = useCallback(async () => {
+    setLoading(true);
     try { setList(await api.customers.list({ search: search || undefined })); }
     catch (e) { showToast(e.message, 'error'); }
+    finally { setLoading(false); }
   }, [search, showToast]);
 
   useEffect(() => { load(); }, [load]);
@@ -137,7 +140,11 @@ export default function Customers({ showToast }) {
             <th className="text-center" style={{ width: 140 }}>Actions</th>
           </tr></thead>
           <tbody>
-            {list.map((c, idx) => (
+            {loading ? (
+              <tr><td colSpan={6} className="text-center text-slate-400 py-10">Loading customers…</td></tr>
+            ) : list.length === 0 ? (
+              <tr><td colSpan={6} className="text-center text-slate-400 py-10">No customers</td></tr>
+            ) : list.map((c, idx) => (
               <tr key={c.id}>
                 <td className="text-center text-slate-500 font-medium">{idx + 1}</td>
                 <td className="font-medium text-black">{c.name}</td>
@@ -153,7 +160,6 @@ export default function Customers({ showToast }) {
                 </td>
               </tr>
             ))}
-            {!list.length && <tr><td colSpan={6} className="text-center text-slate-400 py-10">No customers</td></tr>}
           </tbody>
         </table></div>
       </div>
