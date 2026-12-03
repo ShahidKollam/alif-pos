@@ -1,9 +1,10 @@
-import { useState, useEffect, useRef, useMemo } from 'react';
+import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import DateRangeFilter from '../components/DateRangeFilter';
 import { api } from '../utils/api';
 import { formatINR } from '../utils/money';
 import { rangePreset, isInRange, formatDateTime12 } from '../utils/dateRange';
+import { useTableKeyboardNav } from '../utils/useTableKeyboardNav';
 
 const PAGE_SIZE = 50;
 
@@ -28,6 +29,15 @@ export default function Ledger({ showToast }) {
   const [fromDate, setFromDate] = useState(initialRange.from);
   const [toDate, setToDate] = useState(initialRange.to);
   const custInputRef = useRef(null);
+  const tableBodyRef = useRef(null);
+
+  useEffect(() => {
+    const id = requestAnimationFrame(() => {
+      custInputRef.current?.focus?.();
+      custInputRef.current?.select?.();
+    });
+    return () => cancelAnimationFrame(id);
+  }, []);
 
   useEffect(() => {
     api.customers.list({ activeOnly: true }).then((r) => setCustomers(Array.isArray(r) ? r : (r?.items || []))).catch(() => {});
@@ -102,6 +112,14 @@ export default function Ledger({ showToast }) {
     setCustomerQuery(c.name || '');
     setShowCustList(false);
   }
+
+  const { rowIndex, rowClassName } = useTableKeyboardNav({
+    rowCount: filteredEntries.length,
+    actionCount: 0,
+    enabled: true,
+    searchRef: custInputRef,
+    tableBodyRef
+  });
 
   const totalPages = Math.max(1, Math.ceil(totalEntries / PAGE_SIZE));
   const from = totalEntries === 0 ? 0 : page * PAGE_SIZE + 1;
@@ -223,9 +241,9 @@ export default function Ledger({ showToast }) {
                   <th>Notes</th>
                 </tr>
               </thead>
-              <tbody>
-                {filteredEntries.map((e) => (
-                  <tr key={e.id}>
+              <tbody ref={tableBodyRef}>
+                {filteredEntries.map((e, idx) => (
+                  <tr key={e.id} data-row-index={idx} className={`${rowClassName(idx)} cursor-default`}>
                     <td className="text-slate-600 text-xs whitespace-nowrap">
                       {formatDateTime12(e.createdAt || e.entryDate || e.date)}
                     </td>
