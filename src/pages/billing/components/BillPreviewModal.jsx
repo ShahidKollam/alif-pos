@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   X,
   Printer,
@@ -59,6 +59,15 @@ export default function BillPreviewModal({
   onWhatsApp,
 }) {
   const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape') { event.preventDefault(); onClose(); }
+    };
+    window.addEventListener('keydown', closeOnEscape, true);
+    return () => window.removeEventListener('keydown', closeOnEscape, true);
+  }, [open, onClose]);
 
   if (!open || !ctx) return null;
 
@@ -238,6 +247,10 @@ export default function BillPreviewModal({
                       Qty
                     </th>
 
+                    <th className="text-center font-semibold pb-2 px-1 w-[24px]" title="Verified">
+                      ✓
+                    </th>
+
                     <th className="text-right font-semibold pb-2 pl-2">
                       Amount
                     </th>
@@ -277,6 +290,10 @@ export default function BillPreviewModal({
 
                         <td className="py-[5px] px-1 text-right tabular-nums whitespace-nowrap">
                           {qty}
+                        </td>
+
+                        <td className="py-[5px] px-1 text-center">
+                          {it.verified ? <Check size={13} strokeWidth={3} className="inline text-emerald-700" aria-label="Verified" /> : null}
                         </td>
 
                         <td className="py-[5px] pl-2 text-right tabular-nums whitespace-nowrap">

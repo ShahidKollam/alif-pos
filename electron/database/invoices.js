@@ -49,56 +49,58 @@ export function incrementSeries(series) {
   return arr.map((n) => String.fromCharCode(65 + n)).join('');
 }
 
-function formatInvoiceNumber(mode, yy, mm, series, num) {
-  const prefix = mode === 'retail' ? 'R' : 'W';
-  return `${prefix}-${yy}-${mm}-${series}-${String(num).padStart(3, '0')}`;
+function formatInvoiceNumber(yy, mm, series, num) {
+  return `${yy}-${mm}-${series}-${String(num).padStart(3, '0')}`;
+}
+
+function compareSequence(a, b) {
+  const seriesCompare = String(a.series || '').localeCompare(String(b.series || ''));
+  return seriesCompare || (Number(a.last_number) - Number(b.last_number));
+}
+
+function getSharedSequence(db, period) {
+  const shared = db
+    .prepare('SELECT series, last_number FROM invoice_period_sequences WHERE mode = ? AND period = ?')
+    .get('all', period);
+  if (shared) return shared;
+
+  // Existing installs used separate wholesale/retail sequences. Seed the new shared
+  // sequence from their highest value so the first prefix-free number stays unique.
+  const legacy = db
+    .prepare('SELECT series, last_number FROM invoice_period_sequences WHERE period = ? AND mode IN (?, ?)')
+    .all(period, 'wholesale', 'retail');
+  return legacy.reduce((highest, row) => (!highest || compareSequence(row, highest) > 0 ? row : highest), null);
+}
+
+function nextSequence(row) {
+  if (!row) return { series: 'AA', num: 1 };
+  if (Number(row.last_number) < 999) return { series: row.series, num: Number(row.last_number) + 1 };
+  return { series: incrementSeries(row.series), num: 1 };
 }
 
 export function getNextInvoiceNumber(mode, invoiceDate) {
-  const m = mode === 'retail' ? 'retail' : 'wholesale';
   const { yy, mm, period } = periodFromDate(invoiceDate);
   const db = getDb();
-  const row = db
-    .prepare('SELECT series, last_number FROM invoice_period_sequences WHERE mode = ? AND period = ?')
-    .get(m, period);
-  if (!row) {
-    return formatInvoiceNumber(m, yy, mm, 'AA', 1);
-  }
-  if (row.last_number < 999) {
-    return formatInvoiceNumber(m, yy, mm, row.series, row.last_number + 1);
-  }
-  const nextSer = incrementSeries(row.series);
-  return formatInvoiceNumber(m, yy, mm, nextSer, 1);
+  const next = nextSequence(getSharedSequence(db, period));
+  return formatInvoiceNumber(yy, mm, next.series, next.num);
 }
 
 function allocateInvoiceNumber(db, mode, invoiceDate) {
-  const m = mode === 'retail' ? 'retail' : 'wholesale';
   const { yy, mm, period } = periodFromDate(invoiceDate);
-  let row = db
+  const existingShared = db
     .prepare('SELECT series, last_number FROM invoice_period_sequences WHERE mode = ? AND period = ?')
-    .get(m, period);
-  let series;
-  let num;
-  if (!row) {
-    series = 'AA';
-    num = 1;
-    db.prepare(
-      'INSERT INTO invoice_period_sequences (mode, period, series, last_number) VALUES (?,?,?,?)'
-    ).run(m, period, series, num);
-  } else if (row.last_number < 999) {
-    series = row.series;
-    num = row.last_number + 1;
-    db.prepare(
-      'UPDATE invoice_period_sequences SET last_number = ? WHERE mode = ? AND period = ?'
-    ).run(num, m, period);
-  } else {
-    series = incrementSeries(row.series);
-    num = 1;
+    .get('all', period);
+  const next = nextSequence(existingShared || getSharedSequence(db, period));
+  if (existingShared) {
     db.prepare(
       'UPDATE invoice_period_sequences SET series = ?, last_number = ? WHERE mode = ? AND period = ?'
-    ).run(series, num, m, period);
+    ).run(next.series, next.num, 'all', period);
+  } else {
+    db.prepare(
+      'INSERT INTO invoice_period_sequences (mode, period, series, last_number) VALUES (?,?,?,?)'
+    ).run('all', period, next.series, next.num);
   }
-  const invoiceNumber = formatInvoiceNumber(m, yy, mm, series, num);
+  const invoiceNumber = formatInvoiceNumber(yy, mm, next.series, next.num);
   if (db.prepare('SELECT id FROM invoices WHERE invoice_number = ?').get(invoiceNumber)) {
     throw new Error('Invoice number conflict. Please try again.');
   }
@@ -211,6 +213,7 @@ export function saveInvoice(data) {
       return {
         id: existingId,
         invoiceNumber,
+        invoiceDate,
         total: fromPaise(totalPaise),
         balanceDue: fromPaise(balanceDuePaise),
         updated: true
@@ -299,6 +302,7 @@ export function saveInvoice(data) {
     return {
       id: invoiceId,
       invoiceNumber,
+      invoiceDate,
       total: fromPaise(totalPaise),
       balanceDue: fromPaise(balanceDuePaise),
       updated: false,

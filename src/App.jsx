@@ -54,7 +54,6 @@ export default function App() {
     return () => document.removeEventListener('fullscreenchange', onFs);
   }, []);
 
-  // Billing product search: collapse sidebar so product dropdown names are fully visible
   useEffect(() => {
     const collapse = () => {
       setSidebarPinned(false);
@@ -79,10 +78,22 @@ export default function App() {
   useEffect(() => {
     const handler = (e) => {
       if (e.key === 'F1') { e.preventDefault(); setShowHelp(true); return; }
-      if (e.key === 'F2') { e.preventDefault(); setPage('products'); window.dispatchEvent(new CustomEvent('alif:open-add-product')); return; }
+      if (e.key === 'F2') {
+        if (page === 'billing') {
+          e.preventDefault();
+          window.dispatchEvent(new CustomEvent('alif:focus-next-billing-summary-control'));
+        }
+        return;
+      }
       if (e.key === 'F3') {
         e.preventDefault();
-        if (page === 'billing') window.dispatchEvent(new CustomEvent('alif:open-add-customer'));
+        if (page === 'billing') {
+          if (document.activeElement?.matches('[data-billing-customer-search]')) {
+            window.dispatchEvent(new CustomEvent('alif:open-add-customer'));
+          } else {
+            window.dispatchEvent(new CustomEvent('alif:focus-billing-customer'));
+          }
+        }
         else { setPage('customers'); window.dispatchEvent(new CustomEvent('alif:open-add-customer')); }
         return;
       }
@@ -98,21 +109,41 @@ export default function App() {
         setTimeout(() => window.dispatchEvent(new CustomEvent('alif:open-last-bill')), 50);
         return;
       }
+      if (e.altKey && (e.key === '2' || e.code === 'Digit2')) {
+        e.preventDefault();
+        setPage('sales');
+        setTimeout(() => window.dispatchEvent(new CustomEvent('alif:focus-sales-customer-search')), 100);
+        return;
+      }
       if (e.altKey && e.key.toLowerCase() === 'r') {
         e.preventDefault();
         setPage('billing');
         setTimeout(() => window.dispatchEvent(new CustomEvent('alif:open-return')), 50);
         return;
       }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'l') {
+        e.preventDefault();
+        setPage('customers');
+        setTimeout(() => window.dispatchEvent(new CustomEvent('alif:focus-customer-search')), 100);
+        return;
+      }
       if (e.key === 'F4') {
         e.preventDefault();
-        setPage('billing');
-        setTimeout(() => window.dispatchEvent(new CustomEvent('alif:new-bill-search')), 50);
+        if (page === 'billing') {
+          window.dispatchEvent(new CustomEvent('alif:new-bill-search'));
+        } else {
+          setPage('billing');
+          setTimeout(() => window.dispatchEvent(new CustomEvent('alif:new-bill-search')), 50);
+        }
         return;
       }
       if (e.key === 'F8') { e.preventDefault(); setPage('billing'); window.dispatchEvent(new CustomEvent('alif:new-bill')); return; }
       if (e.key === 'F9') {
         e.preventDefault();
+        if (page === 'billing') {
+          window.dispatchEvent(new CustomEvent('alif:remove-current-billing-item'));
+          return;
+        }
         setPage('customers');
         setTimeout(() => window.dispatchEvent(new CustomEvent('alif:open-receive-payment')), 50);
         return;

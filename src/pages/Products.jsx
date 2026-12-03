@@ -4,7 +4,7 @@ import PageToolbar from '../components/PageToolbar';
 import { api } from '../utils/api';
 import { formatINR } from '../utils/money';
 
-const empty = { name: '', productCode: '', category: '', unit: 'piece', purchaseCost: '', wholesalePrice: '', retailPrice: '', mrp: '', openingStock: '', minStockLevel: '' };
+const empty = { name: '', productCode: '', category: 'General', unit: 'piece', purchaseCost: '', wholesalePrice: '', retailPrice: '', mrp: '', openingStock: 0, minStockLevel: 0 };
 
 export default function Products({ showToast }) {
   const [products, setProducts] = useState([]);
@@ -35,6 +35,14 @@ export default function Products({ showToast }) {
     window.addEventListener('alif:open-add-product', openAdd);
     return () => window.removeEventListener('alif:open-add-product', openAdd);
   }, []);
+  useEffect(() => {
+    if (!modal) return undefined;
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape') { event.preventDefault(); setModal(null); }
+    };
+    window.addEventListener('keydown', closeOnEscape, true);
+    return () => window.removeEventListener('keydown', closeOnEscape, true);
+  }, [modal]);
 
   const openEdit = (p) => {
     setForm({

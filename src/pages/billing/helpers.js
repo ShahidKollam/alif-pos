@@ -29,12 +29,12 @@ export function nextTabId() {
 }
 
 export function emptyRow() {
-  return { rowKey: `r${rowSeq++}`, productId: null, productName: '', category: null, stock: null, wholesalePrice: 0, retailPrice: 0, mrp: 0, quantity: '', rateOverride: '', verified: false, hasPersonalPrice: false };
+  return { rowKey: `r${rowSeq++}`, productId: null, productName: '', category: null, unit: null, stock: null, wholesalePrice: 0, retailPrice: 0, mrp: 0, quantity: '', rateOverride: '', verified: false, hasPersonalPrice: false };
 }
 
 export function newTab() {
   return {
-    id: `t${tabSeq++}`, walkInNo: walkInSeq++, invoiceNo: '', savedInvoiceId: null, customerId: null, customerName: '', customerQuery: '', customerPhone: '',
+    id: `t${tabSeq++}`, walkInNo: walkInSeq++, invoiceNo: '', savedInvoiceId: null, invoiceDate: null, customerId: null, customerName: '', customerQuery: '', customerPhone: '',
     customerOutstanding: 0, customerAdvance: 0, billMode: 'wholesale', items: [emptyRow()], discount: 0, discountType: 'amount', amountReceived: '', amountEdited: false, treatExcessAsAdvance: true, applyAdvance: false, notes: '', payMethod: 'cash', cashAmount: '', upiAmount: ''
   };
 }
@@ -49,7 +49,7 @@ export function tabLabel(t) {
 export function migrateItems(items) {
   if (!Array.isArray(items) || !items.length) return [emptyRow()];
   return items.map((it) => ({
-    rowKey: it.rowKey || `r${rowSeq++}`, productId: it.productId ?? null, productName: it.productName || '', category: (it.category && String(it.category).trim()) || null,
+    rowKey: it.rowKey || `r${rowSeq++}`, productId: it.productId ?? null, productName: it.productName || '', category: (it.category && String(it.category).trim()) || null, unit: it.unit || null,
     stock: it.stock ?? null, wholesalePrice: it.wholesalePrice ?? 0, retailPrice: it.retailPrice ?? 0, mrp: it.mrp ?? 0,
     quantity: it.quantity === 0 || it.quantity ? it.quantity : '', rateOverride: it.rateOverride != null && it.rateOverride !== '' ? it.rateOverride : '', verified: !!it.verified, hasPersonalPrice: !!it.hasPersonalPrice
   }));
@@ -68,6 +68,7 @@ export function initFromStorage() {
         walkInNo,
         invoiceNo: t.savedInvoiceId ? (t.invoiceNo || '') : (t.invoiceNo || ''),
         savedInvoiceId: t.savedInvoiceId || null,
+        invoiceDate: t.invoiceDate || null,
         customerId: t.customerId ?? null,
         customerName: t.customerName || '',
         customerQuery: t.customerQuery != null ? t.customerQuery : (t.customerName || ''),

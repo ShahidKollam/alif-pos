@@ -21,7 +21,10 @@ import BillingTabs from './components/BillingTabs';
 import AddCustomerModal from './components/AddCustomerModal';
 import ReturnModal from './components/ReturnModal';
 import BillPreviewModal from './components/BillPreviewModal';
+import RateCalculatorModal from './components/RateCalculatorModal';
 import { buildWhatsAppText as buildBillText, printBillHtml } from './utils/billPrintTemplate';
+
+const unitLabels = { piece: 'PCS', box: 'Box', packet: 'Packet', kg: 'KG', gram: 'GM', litre: 'L', ml: 'ML', bottle: 'Bottle', dozen: 'Dozen', meter: 'MTR' };
 
 export default function Billing({ showToast }) {
   const initial = useRef(null);
@@ -45,6 +48,8 @@ export default function Billing({ showToast }) {
   const [ppMap, setPpMap] = useState({});
   const [returnOpen, setReturnOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [calcOpen, setCalcOpen] = useState(false);
+  const [calcRowKey, setCalcRowKey] = useState(null);
   const suggestionsRef = useRef([]);
   const highlightRef = useRef(-1);
   const listBoxRef = useRef(null);
@@ -108,28 +113,48 @@ export default function Billing({ showToast }) {
 
   useEffect(() => {
     const onNew = () => addTab();
-    const onNewSearch = () => addTab({ focus: 'billNo' });
+    const onNewSearch = () => {
+      if ((tab.items || []).some((item) => item.productId)) {
+        addTab({ focus: 'billNo' });
+        return;
+      }
+      billNoInputRef.current?.focus();
+      billNoInputRef.current?.select?.();
+    };
     const onSave = () => saveBill();
     const onWhatsApp = () => shareWhatsApp();
     const onPrint = () => printBill();
     const onAddCust = () => openAddCustomer();
+    const onFocusCustomer = () => customerInputRef.current?.focus();
     const onLast = () => openLastSavedBill();
     const onReturn = () => setReturnOpen(true);
+    const onRemoveCurrentItem = () => {
+      const focusedElement = document.activeElement;
+      const index = tab.items.findIndex((item) => (
+        productInputRefs.current[item.rowKey] === focusedElement
+        || qtyInputRefs.current[item.rowKey] === focusedElement
+        || verifyRefs.current[item.rowKey] === focusedElement
+        || rateInputRefs.current[item.rowKey] === focusedElement
+      ));
+      const row = index >= 0 ? tab.items[index] : null;
+      if (!row?.productId) return;
+      const remainingItems = tab.items.filter((item) => item.rowKey !== row.rowKey);
+      const nextRow = remainingItems[index] || remainingItems[index - 1] || remainingItems[0];
+      removeRow(row.rowKey);
+      requestAnimationFrame(() => productInputRefs.current[nextRow?.rowKey]?.focus());
+    };
     window.addEventListener('alif:new-bill', onNew);
     window.addEventListener('alif:new-bill-search', onNewSearch);
     window.addEventListener('alif:save-bill', onSave);
     window.addEventListener('alif:whatsapp-bill', onWhatsApp);
     window.addEventListener('alif:print-bill', onPrint);
     window.addEventListener('alif:open-add-customer', onAddCust);
+    window.addEventListener('alif:focus-billing-customer', onFocusCustomer);
     window.addEventListener('alif:open-last-bill', onLast);
     window.addEventListener('alif:open-return', onReturn);
+    window.addEventListener('alif:remove-current-billing-item', onRemoveCurrentItem);
     const key = (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 't') { e.preventDefault(); addTab(); }
-      // F4 — POS-style bill recall: new tab focused on bill number input
-      if (e.key === 'F4' && !e.ctrlKey && !e.metaKey && !e.altKey) {
-        e.preventDefault();
-        addTab({ focus: 'billNo' });
-      }
       if (e.key === 'F7' && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault();
         if (filledItems.length) setPreviewOpen(true);
@@ -154,8 +179,10 @@ export default function Billing({ showToast }) {
       window.removeEventListener('alif:whatsapp-bill', onWhatsApp);
       window.removeEventListener('alif:print-bill', onPrint);
       window.removeEventListener('alif:open-add-customer', onAddCust);
+      window.removeEventListener('alif:focus-billing-customer', onFocusCustomer);
       window.removeEventListener('alif:open-last-bill', onLast);
       window.removeEventListener('alif:open-return', onReturn);
+      window.removeEventListener('alif:remove-current-billing-item', onRemoveCurrentItem);
       window.removeEventListener('keydown', key, true);
     };
   }, [tab?.id, tab?.items, saving, activeId, tabs.length]);
@@ -232,7 +259,7 @@ export default function Billing({ showToast }) {
     const existing = tabs.find((x) => x.savedInvoiceId === inv.id);
     if (existing) { setActiveId(existing.id); showToast(`Opened ${inv.invoiceNumber}`, 'success'); return; }
     const items = (inv.items || []).map((it) => ({
-      rowKey: nextRowKey(), productId: it.productId, productName: it.productName || '', category: (it.category && String(it.category).trim()) || null, stock: null,
+      rowKey: nextRowKey(), productId: it.productId, productName: it.productName || '', category: (it.category && String(it.category).trim()) || null, unit: it.unit || null, stock: null,
       wholesalePrice: it.wholesalePrice || 0, retailPrice: it.retailPrice || 0, mrp: it.mrp || 0, quantity: it.quantity,
       rateOverride: it.unitPrice != null ? String(it.unitPrice) : '', verified: !!it.verified, hasPersonalPrice: false
     }));
@@ -258,7 +285,7 @@ export default function Billing({ showToast }) {
       }
     }
     const patch = {
-      savedInvoiceId: inv.id, invoiceNo: inv.invoiceNumber, billMode: inv.billingMode === 'retail' ? 'retail' : 'wholesale',
+      savedInvoiceId: inv.id, invoiceNo: inv.invoiceNumber, invoiceDate: inv.invoiceDate || null, billMode: inv.billingMode === 'retail' ? 'retail' : 'wholesale',
       customerId: inv.customerId || null, customerName: inv.customerName || '', customerQuery: inv.customerName || '',
       customerPhone: phone, customerOutstanding: outstanding, customerAdvance: inv.advanceApplied || advance, discount: inv.discount || 0, discountType: 'amount',
       amountReceived: inv.amountReceived != null ? String(inv.amountReceived) : '', amountEdited: true, applyAdvance: Number(inv.advanceApplied) > 0, notes: inv.notes || '', items,
@@ -370,7 +397,7 @@ export default function Billing({ showToast }) {
     const pp = ppMap[product.id] ?? ppMap[String(product.id)];
     const hasPP = pp != null && !Number.isNaN(Number(pp));
     const items = tab.items.map((r) => r.rowKey === rowKey ? {
-      ...r, productId: product.id, productName: product.name, category: (product.category && String(product.category).trim()) || null,
+      ...r, productId: product.id, productName: product.name, category: (product.category && String(product.category).trim()) || null, unit: product.unit || null,
       stock: product.currentStock, wholesalePrice: product.wholesalePrice, retailPrice: product.retailPrice, mrp: product.mrp,
       quantity: r.quantity === '' || r.quantity == null ? 1 : r.quantity,
       rateOverride: hasPP ? String(pp) : '',
@@ -443,6 +470,7 @@ export default function Billing({ showToast }) {
       }
       const result = await api.invoices.save({
         invoiceId: tab.savedInvoiceId || undefined,
+        invoiceDate: tab.invoiceDate || undefined,
         billingMode: tab.billMode === 'retail' ? 'retail' : 'wholesale',
         customerId: tab.customerId, customerName: tab.customerName, discount: discountVal, amountReceived: received,
         paymentMethod: tab.payMethod || 'cash',
@@ -462,7 +490,8 @@ export default function Billing({ showToast }) {
       // Refresh Old Balance / Advance on this tab so cleared balances do not reappear
       const balPatch = {
         savedInvoiceId: result.id,
-        invoiceNo: result.invoiceNumber
+        invoiceNo: result.invoiceNumber,
+        invoiceDate: result.invoiceDate || tab.invoiceDate || null
       };
       if (result.customerOutstanding != null) balPatch.customerOutstanding = result.customerOutstanding;
       if (result.customerAdvance != null) balPatch.customerAdvance = result.customerAdvance;
@@ -622,9 +651,45 @@ export default function Billing({ showToast }) {
     requestAnimationFrame(() => { productInputRefs.current[next.rowKey]?.focus(); });
   }
 
+  function openRateCalculator(row) {
+    if (!row?.productId) return;
+    setCalcRowKey(row.rowKey);
+    setCalcOpen(true);
+  }
+
+  function applyCalculatorRate(value) {
+    if (!calcRowKey) return;
+    const key = calcRowKey;
+    const row = tab.items.find((r) => r.rowKey === key);
+    updateRow(key, {
+      rateOverride: value,
+      hasPersonalPrice: row?.hasPersonalPrice,
+    });
+    setCalcOpen(false);
+    setCalcRowKey(null);
+    requestAnimationFrame(() => {
+      rateInputRefs.current[key]?.focus();
+      rateInputRefs.current[key]?.select?.();
+    });
+  }
+
+  function closeRateCalculator() {
+    const key = calcRowKey;
+    setCalcOpen(false);
+    setCalcRowKey(null);
+    if (key) {
+      requestAnimationFrame(() => rateInputRefs.current[key]?.focus());
+    }
+  }
+
   function onRateKey(e, row, idx) {
     // Personal price add/update is managed on Customers (not on billing).
     // Yellow PP rate still applies from map; Enter/Tab only advances the row.
+    if (e.key === 'F10') {
+      e.preventDefault();
+      openRateCalculator(row);
+      return;
+    }
     if (e.key === 'Enter' || e.key === 'Tab') {
       e.preventDefault();
       advanceFromRateRow(idx);
@@ -668,7 +733,10 @@ export default function Billing({ showToast }) {
     if (showAddCustInList) opts.push({ kind: 'add' });
     return opts;
   })();
-  const invoiceDate = new Date().toLocaleDateString('en-GB');
+  const invoiceDate = (() => {
+    const value = tab.invoiceDate ? new Date(String(tab.invoiceDate).replace(' ', 'T')) : new Date();
+    return Number.isNaN(value.getTime()) ? new Date().toLocaleDateString('en-GB') : value.toLocaleDateString('en-GB');
+  })();
 
   return (
     <div className="billing-page flex flex-col h-full bg-[#eef2f7] min-h-0">
@@ -679,7 +747,7 @@ export default function Billing({ showToast }) {
             <div className="col-span-12 md:col-span-4">
               <label className="block text-[11px] font-bold text-black mb-0.5">Customer</label>
               <div className="relative">
-                <input ref={customerInputRef} type="text" className="field bg-white pr-9" placeholder="Search name or phone…"
+                <input ref={customerInputRef} data-billing-customer-search type="text" className="field bg-white pr-9" placeholder="Search name or phone…"
                   value={tab.customerQuery != null ? tab.customerQuery : tab.customerName || ''}
                   onChange={(e) => { updateTab(tab.id, { customerQuery: e.target.value, customerId: null, customerName: '', customerPhone: '', customerOutstanding: 0, customerAdvance: 0 }); setShowCust(true); setCustHighlight(0); }}
                   onFocus={() => { setShowCust(true); setCustHighlight(0); }} onBlur={() => setTimeout(() => setShowCust(false), 180)}
@@ -744,6 +812,7 @@ export default function Billing({ showToast }) {
                 <th className="text-center" style={{ width: 36 }}>#</th>
                 <th>Product</th>
                 <th style={{ width: 100 }}>Category</th>
+                <th className="text-center" style={{ width: 64 }}>Unit</th>
                 <th className="text-center" style={{ width: 72 }}>Qty</th>
                 <th className="text-center" style={{ width: 36 }} title="Verified">✓</th>
                 <th className="text-right num" style={{ width: 100 }}>Rate (₹)</th>
@@ -762,7 +831,7 @@ export default function Billing({ showToast }) {
                         <input ref={(el) => { if (el) productInputRefs.current[row.rowKey] = el; }}
                           className="w-full bg-transparent border-0 outline-none font-bold text-black text-[13.5px] py-0.5 px-0" placeholder="Type product name…"
                           value={activeRowKey === row.rowKey && showSug ? rowQuery : row.productName || ''}
-                          onChange={(e) => { const v = e.target.value; setActiveRowKey(row.rowKey); setRowQuery(v); setShowSug(v.trim().length > 0); placeDropdown(row.rowKey); if (v.trim().length > 0) window.dispatchEvent(new CustomEvent('alif:collapse-sidebar')); if (row.productId) updateRow(row.rowKey, { productId: null, productName: v, stock: null }); else updateRow(row.rowKey, { productName: v }); }}
+                          onChange={(e) => { const v = e.target.value; setActiveRowKey(row.rowKey); setRowQuery(v); setShowSug(v.trim().length > 0); placeDropdown(row.rowKey); if (v.trim().length > 0) window.dispatchEvent(new CustomEvent('alif:collapse-sidebar')); if (row.productId) updateRow(row.rowKey, { productId: null, productName: v, unit: null, stock: null }); else updateRow(row.rowKey, { productName: v }); }}
                           onFocus={() => { setActiveRowKey(row.rowKey); setRowQuery(row.productName || ''); setShowSug(false); setSuggestions([]); }}
                           onBlur={() => setTimeout(() => setShowSug(false), 160)}
                           onKeyDown={(e) => { onProductKey(e, row); if (!showSug) onRowNavKey(e, idx); }} />
@@ -787,6 +856,7 @@ export default function Billing({ showToast }) {
                         )}
                       </td>
                       <td className="text-xs text-slate-600">{row.productId ? ((row.category && String(row.category).trim()) || 'General') : '—'}</td>
+                      <td className="text-center text-xs text-slate-600">{row.productId ? (unitLabels[row.unit] || row.unit || '—') : '—'}</td>
                       <td className="text-center">
                         <input ref={(el) => { if (el) qtyInputRefs.current[row.rowKey] = el; }} type="number" min="0" step="1" disabled={!row.productId} value={row.quantity}
                           onChange={(e) => updateRow(row.rowKey, { quantity: e.target.value })} onKeyDown={(e) => onQtyKey(e, row, idx)}
@@ -798,22 +868,24 @@ export default function Billing({ showToast }) {
                       <td className="text-right num">
                         {row.productId ? (
                           <div className="flex flex-col items-end gap-0.5 py-0.5">
-                            <input
-                              ref={(el) => { if (el) rateInputRefs.current[row.rowKey] = el; }}
-                              type="number"
-                              min="0"
-                              step="0.01"
-                              value={row.rateOverride !== '' && row.rateOverride != null ? row.rateOverride : rateOf(row)}
-                              onChange={(e) => updateRow(row.rowKey, {
-                                rateOverride: e.target.value,
-                                hasPersonalPrice: row.hasPersonalPrice
-                              })}
-                              onKeyDown={(e) => onRateKey(e, row, idx)}
-                              className={row.hasPersonalPrice
-                                ? 'w-24 text-right rounded px-1.5 py-0.5 font-semibold text-black outline-none border border-amber-200 bg-amber-100'
-                                : 'w-24 text-right bg-transparent border-0 outline-none font-semibold text-black py-0.5'}
-                              title={row.hasPersonalPrice ? 'Personal price (editable)' : 'Rate'}
-                            />
+                            <div className="flex items-center justify-end gap-0.5">
+                              <input
+                                ref={(el) => { if (el) rateInputRefs.current[row.rowKey] = el; }}
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                value={row.rateOverride !== '' && row.rateOverride != null ? row.rateOverride : rateOf(row)}
+                                onChange={(e) => updateRow(row.rowKey, {
+                                  rateOverride: e.target.value,
+                                  hasPersonalPrice: row.hasPersonalPrice
+                                })}
+                                onKeyDown={(e) => onRateKey(e, row, idx)}
+                                className={row.hasPersonalPrice
+                                  ? 'w-20 text-right rounded px-1.5 py-0.5 font-semibold text-black outline-none border border-amber-200 bg-amber-100'
+                                  : 'w-20 text-right bg-transparent border-0 outline-none font-semibold text-black py-0.5'}
+                                title={row.hasPersonalPrice ? 'Personal price (editable) · F10 calculator' : 'Rate · F10 calculator'}
+                              />
+                            </div>
                             {row.hasPersonalPrice ? (
                               <span className="text-[10px] text-slate-400 tabular-nums leading-none" title="List rate (W/R)">
                                 {formatINR(tab.billMode === 'retail' ? row.retailPrice : row.wholesalePrice)}
@@ -836,7 +908,7 @@ export default function Billing({ showToast }) {
             <label className="block text-[11px] font-bold text-black mb-0.5">Notes</label>
             <textarea className="field bg-white min-h-[48px] resize-y" placeholder="Thank you for your business!" value={tab.notes || ''} onChange={(e) => updateTab(tab.id, { notes: e.target.value })} />
           </div>
-          <p className="text-[10px] text-black/45 shrink-0 pb-1">Bill no. Enter to load · F4 new tab → bill no. · Ctrl+T / F8 new → customer · Ctrl+W close · Alt+1 last bill · F1 help</p>
+          <p className="text-[10px] text-black/45 shrink-0 pb-1">Bill no. Enter to load · F4 bill no. / new tab when items exist · Ctrl+T / F8 new → customer · Ctrl+W close · Alt+1 last bill · F1 help</p>
         </div>
 
         <BillSummaryPanel
@@ -894,6 +966,28 @@ export default function Billing({ showToast }) {
         onChangePhone={setAddCustPhone}
         onClose={() => setAddCustOpen(false)}
         onSave={saveNewCustomer}
+      />
+
+      <RateCalculatorModal
+        open={calcOpen}
+        productName={
+          calcRowKey
+            ? (tab.items.find((r) => r.rowKey === calcRowKey)?.productName || '')
+            : ''
+        }
+        initialValue={
+          calcRowKey
+            ? (() => {
+                const row = tab.items.find((r) => r.rowKey === calcRowKey);
+                if (!row) return 0;
+                return row.rateOverride !== '' && row.rateOverride != null
+                  ? row.rateOverride
+                  : rateOf(row);
+              })()
+            : 0
+        }
+        onApply={applyCalculatorRate}
+        onClose={closeRateCalculator}
       />
     </div>
   );

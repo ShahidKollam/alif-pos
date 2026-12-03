@@ -49,8 +49,12 @@ Upgrades and uninstall must not delete this file for normal use.
 | F2 | Products / Add product |
 | F8 | Billing / new bill tab |
 | Ctrl+T | New bill tab |
+| Ctrl+L | Customers page + focus search |
+| Alt+2 | Sales History + focus customer search |
 | W | Wholesale mode |
 | R | Retail mode |
+
+Full list: **F1** in app, or `docs/KEYBOARD_SHORTCUTS.md`.
 
 ## Architecture
 

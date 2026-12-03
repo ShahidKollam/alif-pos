@@ -67,6 +67,15 @@ export default function PersonalPricesModal({ open, customer, showToast, onClose
     };
   }, [productQ, showSug, open]);
 
+  useEffect(() => {
+    if (!open) return undefined;
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape') { event.preventDefault(); onClose(); }
+    };
+    window.addEventListener('keydown', closeOnEscape, true);
+    return () => window.removeEventListener('keydown', closeOnEscape, true);
+  }, [open, onClose]);
+
   if (!open || !customer) return null;
 
   function pickProduct(p) {

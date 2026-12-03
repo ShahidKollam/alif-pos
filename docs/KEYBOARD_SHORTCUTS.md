@@ -7,19 +7,23 @@ Reference for cashiers and for the in-app Help window (**F1**).
 | Shortcut | Action |
 |----------|--------|
 | **F1** | Open Help |
-| **F2** | Go to Products and open **Add product** |
-| **F3** | Open **Add customer** (Billing page modal, or Customers page) |
-| **F4** | New tab → focus **Bill no.** (search/recall saved bill) |
+| **F3** | Billing: first press focuses Customer search; second press there opens **Add customer**. Customers page: opens **Add customer**. |
+| **F4** | Focus **Bill no.** to search/recall; opens a new tab only when the current bill has items |
 | **F7** | Preview the current bill on Billing |
 | **F8** | Go to Billing / new bill tab with cursor on **Customer** |
-| **F9** | Go to **Customers** and open **Receive payment** |
+| **F9** | Remove the currently focused item on Billing; elsewhere, open **Receive payment** on Customers |
+| **F10** | Open the rate calculator from a Billing rate field |
 | **F11** | Toggle full screen |
 | **Ctrl+S** / **Cmd+S** | Save or update the current bill (Billing) |
+| **Ctrl+L** / **Cmd+L** | **Customers** page — cursor in search (name or phone) |
 | **Ctrl+T** / **Cmd+T** | New bill tab with cursor on **Customer** |
 | **Ctrl+W** / **Cmd+W** | Close current bill tab |
+| **Ctrl+P** / **Cmd+P** | Print current bill (must be saved first) |
 | **Alt+0** | Products page + Add product modal |
 | **Alt+1** | Open the **last saved bill** — focuses existing tab if open, otherwise loads it in a new tab |
+| **Alt+2** | **Sales History** — cursor in customer name / mobile search |
 | **Alt+R** | Open **Return from earlier bill** on Billing |
+| **Alt+W** | WhatsApp current bill (must be saved first) |
 
 ## Billing — customer line
 
@@ -42,12 +46,21 @@ Reference for cashiers and for the in-app Help window (**F1**).
 | **Enter** on qty | Move to product name on the next row |
 | **↑ / ↓** on summary actions | Move between Save, Preview, WhatsApp, and Print |
 | **Alt+V** | Focus the first item’s verification tick; use **↑ / ↓** to move between ticks |
+| **F2** | Start at Discount, then move through each Bill Summary control up to **Print Bill** |
+| **F9** | Remove the item whose product, quantity, verification tick, or rate input has the cursor |
 | **Delete** / row trash | Remove a line |
 
 ## Customers — Receive payment
 
 | Shortcut | Action |
 |----------|--------|
-| **F9** | Open **Receive payment** on Customers (search customer → amount → Record payment) |
+| **F9** (outside Billing) | Open **Receive payment** on Customers (search customer → amount → Record payment) |
 | Toolbar **Receive payment** | Same modal without shortcut |
 | Row banknote icon | Open payment prefilled for that customer |
+
+## Quick navigation
+
+| Shortcut | Action |
+|----------|--------|
+| **Ctrl+L** | Jump to Customers and focus search |
+| **Alt+2** | Jump to Sales History and focus customer name/mobile search |

@@ -3,36 +3,40 @@ import { X } from 'lucide-react';
 
 const globalShortcuts = [
   { key: 'F1', desc: 'Help (this window)' },
-  { key: 'F2', desc: 'Products page + Add product' },
-  { key: 'F3', desc: 'Add customer (Billing or Customers)' },
-  { key: 'F4', desc: 'New tab → Bill no. (search/recall saved bill)' },
+  { key: 'F3', desc: 'Billing: focus Customer, then add customer; Customers: add customer' },
+  { key: 'F4', desc: 'Bill no. search; opens a new tab only when the current bill has items' },
   { key: 'F7', desc: 'Preview current bill (Billing)' },
-  { key: 'F8', desc: 'Billing / New bill tab → focus Customer' },
-  { key: 'F9', desc: 'Customers → Receive payment (pick customer + amount)' },
+  { key: 'F8', desc: 'Billing / New bill tab - focus Customer' },
+  { key: 'F9', desc: 'Remove the focused item (Billing)' },
+  { key: 'F10', desc: 'Open rate calculator (Billing rate field)' },
   { key: 'F11', desc: 'Full screen on / off' },
   { key: 'Ctrl+S', desc: 'Save / update current bill' },
   { key: 'Ctrl+P', desc: 'Print current bill (must be saved first)' },
-  { key: 'Alt+W', desc: 'WhatsApp current bill (must be saved first)' },
-  { key: 'Ctrl+T', desc: 'New bill tab → focus Customer' },
+  { key: 'Ctrl+L', desc: 'Customers page - focus search (name or phone)' },
+  { key: 'Ctrl+T', desc: 'New bill tab - focus Customer' },
   { key: 'Ctrl+W', desc: 'Close current bill tab' },
+  { key: 'Alt+W', desc: 'WhatsApp current bill (must be saved first)' },
   { key: 'Alt+0', desc: 'Products + open Add product' },
   { key: 'Alt+1', desc: 'Open last saved bill (tab or new)' },
+  { key: 'Alt+2', desc: 'Sales History - focus customer name / mobile search' },
   { key: 'Alt+R', desc: 'Open return from earlier bill (Billing)' },
 ];
 
 const billingShortcuts = [
   { key: 'W / R', desc: 'Wholesale / Retail (when W/R focused)' },
-  { key: 'Tab', desc: 'Customer → W/R → products → Bill summary fields' },
-  { key: '↑ ↓', desc: 'Navigate lists, summary fields, and summary actions (Save / Preview / WhatsApp / Print)' },
-  { key: '← →', desc: 'In Bill summary: switch Discount ₹/% or Pay by Cash/UPI/Both' },
+  { key: 'Tab', desc: 'Customer - W/R - products - Bill summary fields' },
+  { key: 'Up/Down', desc: 'Navigate lists, summary fields, and summary actions' },
+  { key: 'Left/Right', desc: 'In Bill summary: switch Discount or Pay by Cash/UPI/Both' },
   { key: 'C / U / B', desc: 'Pay by Cash / UPI / Both (when Pay by focused)' },
   { key: 'Enter', desc: 'Select dropdown item / next field' },
   { key: 'Esc', desc: 'Close dropdowns and dialogs' },
   { key: 'Ctrl+S', desc: 'Save / Update Bill' },
   { key: 'Ctrl+P', desc: 'Print Bill' },
   { key: 'Alt+W', desc: 'WhatsApp Bill' },
-  { key: '/', desc: 'Focus return search (Return modal)' }
-  ,{ key: 'Alt+V', desc: 'Focus first verification tick (Billing)' }
+  { key: '/', desc: 'Focus return search (Return modal)' },
+  { key: 'Alt+V', desc: 'Focus first verification tick (Billing)' },
+  { key: 'F9', desc: 'Remove the item whose product, quantity, tick, or rate field is focused' },
+  { key: 'F2', desc: 'Start at Discount, then advance through Bill Summary controls to Print Bill' },
 ];
 
 function ShortcutList({ title, shortcuts }) {
