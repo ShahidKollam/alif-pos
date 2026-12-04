@@ -167,6 +167,7 @@ function getBillSummary(ctx) {
     roundOff,
     billAmount,
     oldBalance: tab.customerId ? oldBalance : 0,
+    returnCredit: Number(ctx.returnCredit ?? tab.returnCredit) || 0,
     totalAmount,
     paidAmount,
     balanceAmount,
@@ -276,6 +277,8 @@ export function buildWhatsAppText(ctx) {
     'Old Balance',
     formatDrCr(summary.oldBalance)
   );
+
+  if (summary.returnCredit > 0) addRow('Return Credit', `- ${fmtNum(summary.returnCredit)}`);
 
   addRow(
     'Total Amount',
@@ -786,6 +789,8 @@ export function buildPrintHtml(ctx) {
     formatDrCr(summary.oldBalance),
     'strong'
   )}
+
+    ${summary.returnCredit > 0 ? summaryRow('Return Credit', `- ${fmtNum(summary.returnCredit)}`) : ''}
 
     <div class="solid-separator"></div>
 

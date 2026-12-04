@@ -439,6 +439,7 @@ export default function Billing({ showToast }) {
     received,
     stillDue,
     excess,
+    returnCredit,
   } = useBillCalculations(tab, rateOf);
 
   useEffect(() => {
@@ -524,6 +525,7 @@ export default function Billing({ showToast }) {
       paidAmount,
       balanceAmount,
       appliedAdvance,
+      returnCredit,
       excess,
       rateOf,
       itemAmount,
@@ -778,7 +780,6 @@ export default function Billing({ showToast }) {
                   </div>
                 )}
               </div>
-              <button type="button" onClick={() => setReturnOpen(true)} className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-blue-700 hover:text-blue-900" title="Return from earlier bill (F8 / Alt+R)"><RotateCcw size={13} /> Return</button>
             </div>
             <div className="col-span-4 md:col-span-2">
               <label className="block text-[11px] font-bold text-black mb-0.5">W / R</label>
@@ -802,6 +803,7 @@ export default function Billing({ showToast }) {
                 onBlur={() => { /* bill no assigned on save only */ }} />
             </div>
           </div>
+
 
           <div ref={tableWrapRef} className="pos-table-wrap flex-1 min-h-0 overflow-auto mb-2 relative">
             <table className="pos-table">
@@ -901,6 +903,7 @@ export default function Billing({ showToast }) {
             </table>
           </div>
 
+          <button type="button" onClick={() => setReturnOpen((open) => !open)} className={`shrink-0 mb-2 w-full rounded-lg border px-3 py-2 text-left text-xs font-bold transition ${returnOpen ? 'border-rose-400 bg-rose-50 text-rose-800' : 'border-slate-300 bg-white text-slate-700 hover:border-rose-300 hover:bg-rose-50'}`} title="Return from an earlier bill (F8 / Alt+R)"><RotateCcw size={14} className="mr-2 inline" /> Return items <span className="float-right">{returnOpen ? '▲' : '▼'}</span></button>
           <div className="shrink-0 mb-1">
             <label className="block text-[11px] font-bold text-black mb-0.5">Notes</label>
             <textarea className="field bg-white min-h-[48px] resize-y" placeholder="Thank you for your business!" value={tab.notes || ''} onChange={(e) => updateTab(tab.id, { notes: e.target.value })} />
@@ -920,6 +923,7 @@ export default function Billing({ showToast }) {
             excess={excess}
             customerAdvance={customerAdvance}
             appliedAdvance={appliedAdvance}
+            returnCredit={returnCredit}
             saving={saving}
             hasItems={filledItems.length > 0 || (!!tab.customerId && oldBalance > 0 && received > 0)}
             onUpdateTab={(patch) => updateTab(tab.id, patch)}
@@ -941,6 +945,7 @@ export default function Billing({ showToast }) {
 
       <ReturnModal
         open={returnOpen}
+        inline
         customerId={tab.customerId}
         customerName={tab.customerName}
         showToast={showToast}
@@ -948,7 +953,7 @@ export default function Billing({ showToast }) {
         onSaved={(result) => {
           const returnedCustomer = customers.find((customer) => Number(customer.id) === Number(result.customerId));
           if (returnedCustomer && Number(tab.customerId) !== Number(result.customerId)) selectCustomer(returnedCustomer);
-          updateTab(tab.id, { customerAdvance: result.customerAdvance, applyAdvance: true, amountEdited: false });
+          updateTab(tab.id, { customerAdvance: result.customerAdvance, returnCredit: roundMoney((Number(tab.returnCredit) || 0) + Number(result.amount || 0)), applyAdvance: true, amountEdited: false });
           setCustomers((list) => list.map((customer) => Number(customer.id) === Number(tab.customerId) ? { ...customer, advance: result.customerAdvance } : customer));
           showToast(`Return saved · ${formatINR(result.amount)} added as advance`, 'success');
         }}

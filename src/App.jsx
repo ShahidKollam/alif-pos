@@ -63,6 +63,15 @@ export default function App() {
     return () => window.removeEventListener('alif:collapse-sidebar', collapse);
   }, []);
 
+  useEffect(() => {
+    const toggle = () => {
+      setSidebarCollapsed((value) => !value);
+      setSidebarPinned(false);
+    };
+    window.addEventListener('alif:toggle-sidebar', toggle);
+    return () => window.removeEventListener('alif:toggle-sidebar', toggle);
+  }, []);
+
   const toggleFullscreen = useCallback(async () => {
     try {
       if (!document.fullscreenElement) {
@@ -157,6 +166,11 @@ export default function App() {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'p') {
         e.preventDefault();
         if (page === 'billing') window.dispatchEvent(new CustomEvent('alif:print-bill'));
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
+        e.preventDefault();
+        window.dispatchEvent(new CustomEvent('alif:toggle-sidebar'));
         return;
       }
       if (e.altKey && e.key.toLowerCase() === 'w') {
