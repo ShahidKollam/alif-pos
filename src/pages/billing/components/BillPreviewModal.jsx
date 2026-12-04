@@ -91,6 +91,7 @@ export default function BillPreviewModal({
     paidAmount = 0,
     balanceAmount = 0,
     appliedAdvance = 0,
+    returnAmount = 0,
     excess = 0,
     rateOf,
     itemAmount,
@@ -365,6 +366,7 @@ export default function BillPreviewModal({
                 : fmt(0)
             }
           />
+          {returnAmount > 0 && <Row label="Return Amount" value={`- ${fmt(returnAmount)}`} />}
 
           <Row
             label="Total Amount"

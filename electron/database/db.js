@@ -440,6 +440,27 @@ function runMigrations() {
       throw e;
     }
   }
+
+  if (!applied.has(10)) {
+    rawDb.run('BEGIN');
+    try {
+      rawDb.exec(`
+        CREATE TABLE IF NOT EXISTS invoice_return_lines (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          invoice_id INTEGER NOT NULL REFERENCES invoices(id) ON DELETE CASCADE,
+          product_id INTEGER NOT NULL REFERENCES products(id),
+          product_name TEXT NOT NULL,
+          quantity REAL NOT NULL CHECK (quantity > 0),
+          unit_price_paise INTEGER NOT NULL CHECK (unit_price_paise >= 0),
+          amount_paise INTEGER NOT NULL CHECK (amount_paise >= 0)
+        );
+        CREATE INDEX IF NOT EXISTS idx_invoice_return_lines_invoice ON invoice_return_lines(invoice_id);
+      `);
+      rawDb.run('INSERT INTO schema_migrations (version) VALUES (10)');
+      rawDb.run('COMMIT');
+      console.log('Migration 10 applied: inline invoice return lines');
+    } catch (e) { try { rawDb.run('ROLLBACK'); } catch (_) {} throw e; }
+  }
 }
 
 export function toPaise(amount) {

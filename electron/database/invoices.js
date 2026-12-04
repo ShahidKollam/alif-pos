@@ -113,6 +113,7 @@ export function saveInvoice(data) {
   if (data.billingMode && !['wholesale', 'retail', 'auto'].includes(data.billingMode)) throw new Error('Invalid billing mode');
 
   const validatedItems = [];
+  const validatedReturns = [];
   let subtotalPaise = 0;
   let retailCount = 0;
   let wholesaleCount = 0;
@@ -144,13 +145,25 @@ export function saveInvoice(data) {
       verified: item.verified ? 1 : 0
     });
   }
+  let returnPaise = 0;
+  for (const item of (Array.isArray(data.returnItems) ? data.returnItems : [])) {
+    const quantity = Number(item.quantity) || 0;
+    if (quantity <= 0) continue;
+    const product = db.prepare('SELECT * FROM products WHERE id = ? AND is_active = 1').get(item.productId);
+    if (!product) throw new Error(`Returned product not found or inactive: ${item.productName || item.productId}`);
+    let unitPricePaise = item.unitPrice != null && item.unitPrice !== '' && !Number.isNaN(Number(item.unitPrice)) ? Math.round(Number(item.unitPrice) * 100) : (data.billingMode === 'retail' ? product.retail_price_paise : product.wholesale_price_paise);
+    if (unitPricePaise < 0) throw new Error(`Invalid return rate for ${product.name}`);
+    const amountPaise = Math.round(unitPricePaise * quantity);
+    returnPaise += amountPaise;
+    validatedReturns.push({ productId: product.id, productName: product.name, quantity, unitPricePaise, amountPaise });
+  }
   if (!data.billingMode || data.billingMode === 'auto') {
     data.billingMode = retailCount > 0 && wholesaleCount === 0 ? 'retail' : 'wholesale';
   }
 
   const discountPaise = toPaise(data.discount || 0);
   if (discountPaise < 0 || discountPaise > subtotalPaise) throw new Error('Invalid discount amount');
-  const totalPaise = subtotalPaise - discountPaise;
+  const totalPaise = Math.max(0, subtotalPaise - discountPaise - returnPaise);
   const amountReceivedPaise = toPaise(data.amountReceived || 0);
   if (amountReceivedPaise < 0) throw new Error('Amount received cannot be negative');
   if (!validatedItems.length && (!data.customerId || amountReceivedPaise <= 0)) {
@@ -173,6 +186,7 @@ export function saveInvoice(data) {
       INSERT INTO stock_movements (product_id, movement_type, quantity, reference_type, reference_id, notes)
       VALUES (?,?,?,?,?,?)
     `);
+    const insertReturn = db.prepare('INSERT INTO invoice_return_lines (invoice_id, product_id, product_name, quantity, unit_price_paise, amount_paise) VALUES (?,?,?,?,?,?)');
 
     if (existingId) {
       const existing = db.prepare('SELECT * FROM invoices WHERE id = ?').get(existingId);
@@ -185,13 +199,16 @@ export function saveInvoice(data) {
         db.prepare(`UPDATE products SET current_stock = current_stock + ?, updated_at = datetime('now') WHERE id = ?`).run(oi.quantity, oi.product_id);
         insertMovement.run(oi.product_id, 'adjustment', oi.quantity, 'invoice', existingId, `Reverse before update ${invoiceNumber}`);
       }
+      const oldReturns = db.prepare('SELECT * FROM invoice_return_lines WHERE invoice_id = ?').all(existingId);
+      for (const oldReturn of oldReturns) db.prepare("UPDATE products SET current_stock = current_stock - ?, updated_at = datetime('now') WHERE id = ?").run(oldReturn.quantity, oldReturn.product_id);
+      db.prepare('DELETE FROM invoice_return_lines WHERE invoice_id = ?').run(existingId);
       db.prepare('DELETE FROM invoice_items WHERE invoice_id = ?').run(existingId);
       db.prepare(`DELETE FROM stock_movements WHERE reference_type = 'invoice' AND reference_id = ? AND movement_type = 'sale'`).run(existingId);
 
       db.prepare(`
         UPDATE invoices SET
           invoice_date = ?, customer_id = ?, customer_name = ?,
-          subtotal_paise = ?, discount_paise = ?, total_paise = ?,
+          subtotal_paise = ?, discount_paise = ?, total_paise = ?, return_credit_paise = ?,
           amount_received_paise = ?, balance_due_paise = ?, notes = ?,
           billing_mode = ?
         WHERE id = ?
@@ -199,7 +216,7 @@ export function saveInvoice(data) {
         invoiceDate,
         data.customerId || null,
         customerName,
-        subtotalPaise, discountPaise, totalPaise, amountReceivedPaise, balanceDuePaise,
+        subtotalPaise, discountPaise, totalPaise, returnPaise, amountReceivedPaise, balanceDuePaise,
         data.notes || null,
         data.billingMode,
         existingId
@@ -210,6 +227,7 @@ export function saveInvoice(data) {
         updateStock.run(item.quantity, item.productId);
         insertMovement.run(item.productId, 'sale', -item.quantity, 'invoice', existingId, `Sale ${invoiceNumber}`);
       }
+      for (const item of validatedReturns) { insertReturn.run(existingId, item.productId, item.productName, item.quantity, item.unitPricePaise, item.amountPaise); db.prepare("UPDATE products SET current_stock = current_stock + ?, updated_at = datetime('now') WHERE id = ?").run(item.quantity, item.productId); insertMovement.run(item.productId, 'return', item.quantity, 'invoice', existingId, `Return on ${invoiceNumber}`); }
 
       return {
         id: existingId,
@@ -226,15 +244,15 @@ export function saveInvoice(data) {
     const invResult = db.prepare(`
       INSERT INTO invoices (
         invoice_number, invoice_date, billing_mode, customer_id, customer_name,
-        subtotal_paise, discount_paise, total_paise, amount_received_paise, balance_due_paise, notes, is_demo
-      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
+        subtotal_paise, discount_paise, total_paise, return_credit_paise, amount_received_paise, balance_due_paise, notes, is_demo
+      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
     `).run(
       invoiceNumber,
       invoiceDate,
       data.billingMode,
       data.customerId || null,
       customerName,
-      subtotalPaise, discountPaise, totalPaise, amountReceivedPaise, balanceDuePaise,
+      subtotalPaise, discountPaise, totalPaise, returnPaise, amountReceivedPaise, balanceDuePaise,
       data.notes || null,
       data.isDemo ? 1 : 0
     );
@@ -245,6 +263,7 @@ export function saveInvoice(data) {
       updateStock.run(item.quantity, item.productId);
       insertMovement.run(item.productId, 'sale', -item.quantity, 'invoice', invoiceId, `Sale ${invoiceNumber}`);
     }
+    for (const item of validatedReturns) { insertReturn.run(invoiceId, item.productId, item.productName, item.quantity, item.unitPricePaise, item.amountPaise); db.prepare("UPDATE products SET current_stock = current_stock + ?, updated_at = datetime('now') WHERE id = ?").run(item.quantity, item.productId); insertMovement.run(item.productId, 'return', item.quantity, 'invoice', invoiceId, `Return on ${invoiceNumber}`); }
 
     let customerOutstandingPaise = null;
     let customerAdvancePaise = null;
@@ -339,7 +358,8 @@ export function getInvoice(id) {
       WHERE ir.source_invoice_id = ? AND iri.invoice_item_id = ?
     `).get(id, it.id)?.quantity || 0)
   }));
-  return { ...mapInvoice(row), items };
+  const returnItems = db.prepare('SELECT * FROM invoice_return_lines WHERE invoice_id = ?').all(id).map((it) => ({ productId: it.product_id, productName: it.product_name, quantity: it.quantity, unitPrice: fromPaise(it.unit_price_paise), amount: fromPaise(it.amount_paise) }));
+  return { ...mapInvoice(row), items, returnItems };
 }
 
 export function getInvoiceByNumber(invoiceNumber) {

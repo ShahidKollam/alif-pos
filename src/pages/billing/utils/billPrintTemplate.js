@@ -168,6 +168,7 @@ function getBillSummary(ctx) {
     billAmount,
     oldBalance: tab.customerId ? oldBalance : 0,
     returnCredit: Number(ctx.returnCredit ?? tab.returnCredit) || 0,
+    returnAmount: Number(ctx.returnAmount) || 0,
     totalAmount,
     paidAmount,
     balanceAmount,
@@ -279,6 +280,7 @@ export function buildWhatsAppText(ctx) {
   );
 
   if (summary.returnCredit > 0) addRow('Return Credit', `- ${fmtNum(summary.returnCredit)}`);
+  if (summary.returnAmount > 0) addRow('Return Amount', `- ${fmtNum(summary.returnAmount)}`);
 
   addRow(
     'Total Amount',
@@ -791,6 +793,7 @@ export function buildPrintHtml(ctx) {
   )}
 
     ${summary.returnCredit > 0 ? summaryRow('Return Credit', `- ${fmtNum(summary.returnCredit)}`) : ''}
+    ${summary.returnAmount > 0 ? summaryRow('Return Amount', `- ${fmtNum(summary.returnAmount)}`) : ''}
 
     <div class="solid-separator"></div>
 

@@ -26,6 +26,7 @@ export default function BillSummaryPanel({
   excess,
   customerAdvance = 0,
   appliedAdvance = 0,
+  returnAmount = 0,
   saving,
   hasItems,
   onUpdateTab,
@@ -168,6 +169,7 @@ export default function BillSummaryPanel({
             <span className="t-label">Old Balance</span>
             <span className="t-value">{tab.customerId ? formatINR(oldBalance) : '—'}</span>
           </div>
+          {returnAmount > 0 && <div className="t-row bg-rose-50"><span className="t-label text-rose-800">Return Amount</span><span className="t-value text-rose-800">− {formatINR(returnAmount)}</span></div>}
           <div className="t-row t-grand">
             <span className="t-label">Total Amount</span>
             <span className="t-value">{formatINR(totalAmount)}</span>
