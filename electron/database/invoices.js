@@ -14,6 +14,7 @@ function mapInvoice(row) {
     total: fromPaise(row.total_paise),
     amountReceived: fromPaise(row.amount_received_paise),
     balanceDue: fromPaise(row.balance_due_paise),
+    priorOutstanding: row.prior_outstanding_paise == null ? null : fromPaise(row.prior_outstanding_paise),
     advanceApplied: fromPaise(row.advance_applied_paise),
     returnCredit: fromPaise(row.return_credit_paise),
     notes: row.notes,
@@ -235,24 +236,28 @@ export function saveInvoice(data) {
         invoiceDate,
         total: fromPaise(totalPaise),
         balanceDue: fromPaise(balanceDuePaise),
-        updated: true
+        updated: true,
+        priorOutstanding: existing.prior_outstanding_paise == null ? null : fromPaise(existing.prior_outstanding_paise)
       };
     }
 
     const invoiceNumber = allocateInvoiceNumber(db, data.billingMode, invoiceDate);
+    const priorOutstandingPaise = data.customerId
+      ? Number(db.prepare('SELECT outstanding_paise FROM customers WHERE id = ?').get(data.customerId)?.outstanding_paise || 0)
+      : 0;
 
     const invResult = db.prepare(`
       INSERT INTO invoices (
         invoice_number, invoice_date, billing_mode, customer_id, customer_name,
-        subtotal_paise, discount_paise, total_paise, return_credit_paise, amount_received_paise, balance_due_paise, notes, is_demo
-      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+        subtotal_paise, discount_paise, total_paise, return_credit_paise, amount_received_paise, balance_due_paise, prior_outstanding_paise, notes, is_demo
+      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
     `).run(
       invoiceNumber,
       invoiceDate,
       data.billingMode,
       data.customerId || null,
       customerName,
-      subtotalPaise, discountPaise, totalPaise, returnPaise, amountReceivedPaise, balanceDuePaise,
+      subtotalPaise, discountPaise, totalPaise, returnPaise, amountReceivedPaise, balanceDuePaise, priorOutstandingPaise,
       data.notes || null,
       data.isDemo ? 1 : 0
     );
@@ -326,6 +331,7 @@ export function saveInvoice(data) {
       total: fromPaise(totalPaise),
       balanceDue: fromPaise(balanceDuePaise),
       updated: false,
+      priorOutstanding: fromPaise(priorOutstandingPaise),
       customerOutstanding: customerOutstandingPaise != null ? fromPaise(customerOutstandingPaise) : undefined,
       customerAdvance: customerAdvancePaise != null ? fromPaise(customerAdvancePaise) : undefined
     };

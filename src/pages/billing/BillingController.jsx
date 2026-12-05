@@ -293,10 +293,11 @@ export default function Billing({ showToast }) {
         } catch (_) {}
       }
     }
+    const invoiceOldBalance = inv.priorOutstanding == null ? outstanding : inv.priorOutstanding;
     const patch = {
       savedInvoiceId: inv.id, invoiceNo: inv.invoiceNumber, invoiceDate: inv.invoiceDate || null, billMode: inv.billingMode === 'retail' ? 'retail' : 'wholesale',
       customerId: inv.customerId || null, customerName: inv.customerName || '', customerQuery: inv.customerName || '',
-      customerPhone: phone, customerOutstanding: outstanding, customerAdvance: inv.advanceApplied || advance, discount: inv.discount || 0, discountType: 'amount',
+      customerPhone: phone, customerOutstanding: invoiceOldBalance, customerAdvance: inv.advanceApplied || advance, discount: inv.discount || 0, discountType: 'amount',
       amountReceived: inv.amountReceived != null ? String(inv.amountReceived) : '', amountEdited: true, applyAdvance: Number(inv.advanceApplied) > 0, notes: inv.notes || '', items,
       payMethod: 'cash', cashAmount: '', upiAmount: '', returnItems
     };
@@ -353,6 +354,17 @@ export default function Billing({ showToast }) {
   }
 
   async function openLastSavedBill() {
+    const focusBillNumberAtEnd = () => {
+      // Wait for the selected/opened tab to render before placing a plain caret
+      // at the end of the bill number (do not select the number).
+      setTimeout(() => {
+        const input = billNoInputRef.current;
+        if (!input) return;
+        input.focus();
+        const end = input.value.length;
+        input.setSelectionRange?.(end, end);
+      }, 80);
+    };
     let id = getLastSavedId();
     try { if (!id) id = Number(sessionStorage.getItem('alif_last_bill_id')) || null; } catch (_) {}
     if (!id) {
@@ -360,11 +372,12 @@ export default function Billing({ showToast }) {
     }
     if (!id) { showToast('No previous bill to open', 'error'); return; }
     const existing = tabs.find((x) => x.savedInvoiceId === id);
-    if (existing) { setActiveId(existing.id); showToast('Switched to last bill', 'success'); return; }
+    if (existing) { setActiveId(existing.id); focusBillNumberAtEnd(); showToast('Switched to last bill', 'success'); return; }
     try {
       const inv = await api.invoices.get(id);
       if (!inv) { showToast('Last bill not found', 'error'); return; }
       await loadInvoiceIntoTab(inv, null);
+      focusBillNumberAtEnd();
     } catch (e) { showToast(e.message || 'Could not open last bill', 'error'); }
   }
 
@@ -511,28 +524,20 @@ export default function Billing({ showToast }) {
       setLastSaved(result.id, result.invoiceNumber);
       try { sessionStorage.setItem('alif_last_bill_id', String(result.id)); sessionStorage.setItem('alif_last_bill_no', result.invoiceNumber); } catch (_) {}
       showToast(`${result.updated ? 'Updated' : 'Saved'} ${result.invoiceNumber}`, 'success');
-      // Refresh Old Balance / Advance on this tab so cleared balances do not reappear
+      // An invoice's old balance is the balance before this sale, never the
+      // customer's new outstanding (which includes this invoice's own due).
       const balPatch = {
         savedInvoiceId: result.id,
         invoiceNo: result.invoiceNumber,
         invoiceDate: result.invoiceDate || tab.invoiceDate || null
       };
-      if (result.customerOutstanding != null) balPatch.customerOutstanding = result.customerOutstanding;
+      if (result.priorOutstanding != null) balPatch.customerOutstanding = result.priorOutstanding;
       if (result.customerAdvance != null) balPatch.customerAdvance = result.customerAdvance;
       if (result.customerAdvance != null && Number(result.customerAdvance) <= 0) balPatch.applyAdvance = false;
       updateTab(tab.id, balPatch);
       try {
         const list = await api.customers.list({ activeOnly: true });
         setCustomers(list);
-        if (tab.customerId && result.customerOutstanding == null) {
-          const c = list.find((x) => Number(x.id) === Number(tab.customerId));
-          if (c) {
-            updateTab(tab.id, {
-              customerOutstanding: c.outstanding || 0,
-              customerAdvance: c.advance || 0
-            });
-          }
-        }
       } catch (_) {}
     } catch (err) { showToast(err.message || 'Save failed', 'error'); }
     finally { setSaving(false); }

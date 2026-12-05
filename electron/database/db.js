@@ -461,6 +461,18 @@ function runMigrations() {
       console.log('Migration 10 applied: inline invoice return lines');
     } catch (e) { try { rawDb.run('ROLLBACK'); } catch (_) {} throw e; }
   }
+
+  if (!applied.has(11)) {
+    rawDb.run('BEGIN');
+    try {
+      // Snapshot the customer's balance before an invoice is posted. This keeps
+      // a saved bill from treating its own newly-created due as an old balance.
+      rawDb.run('ALTER TABLE invoices ADD COLUMN prior_outstanding_paise INTEGER');
+      rawDb.run('INSERT INTO schema_migrations (version) VALUES (11)');
+      rawDb.run('COMMIT');
+      console.log('Migration 11 applied: invoice prior outstanding snapshot');
+    } catch (e) { try { rawDb.run('ROLLBACK'); } catch (_) {} throw e; }
+  }
 }
 
 export function toPaise(amount) {
