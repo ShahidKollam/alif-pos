@@ -15,6 +15,7 @@ function mapInvoice(row) {
     amountReceived: fromPaise(row.amount_received_paise),
     balanceDue: fromPaise(row.balance_due_paise),
     priorOutstanding: row.prior_outstanding_paise == null ? null : fromPaise(row.prior_outstanding_paise),
+    priorAdvance: row.prior_advance_paise == null ? null : fromPaise(row.prior_advance_paise),
     advanceApplied: fromPaise(row.advance_applied_paise),
     returnCredit: fromPaise(row.return_credit_paise),
     notes: row.notes,
@@ -192,6 +193,9 @@ export function saveInvoice(data) {
     if (existingId) {
       const existing = db.prepare('SELECT * FROM invoices WHERE id = ?').get(existingId);
       if (!existing) throw new Error('Invoice not found');
+      if (Number(existing.customer_id || 0) !== Number(data.customerId || 0)) {
+        throw new Error('Changing the customer on a saved invoice is not supported. Create a new bill instead.');
+      }
       const returnCount = db.prepare('SELECT COUNT(*) AS count FROM invoice_returns WHERE source_invoice_id = ?').get(existingId)?.count || 0;
       if (returnCount) throw new Error('This bill has saved returns and cannot be edited. Create a new bill for further sales.');
       const invoiceNumber = existing.invoice_number;
@@ -230,6 +234,65 @@ export function saveInvoice(data) {
       }
       for (const item of validatedReturns) { insertReturn.run(existingId, item.productId, item.productName, item.quantity, item.unitPricePaise, item.amountPaise); db.prepare("UPDATE products SET current_stock = current_stock + ?, updated_at = datetime('now') WHERE id = ?").run(item.quantity, item.productId); insertMovement.run(item.productId, 'return', item.quantity, 'invoice', existingId, `Return on ${invoiceNumber}`); }
 
+      // Reconcile only this invoice's change. Do not rebuild the customer's
+      // account from scratch: later receipts and historical entries must stay.
+      let customerOutstandingPaise = null;
+      let customerAdvancePaise = null;
+      if (existing.customer_id) {
+        const customer = db.prepare('SELECT * FROM customers WHERE id = ?').get(existing.customer_id);
+        if (customer) {
+          let outstanding = Number(customer.outstanding_paise) || 0;
+          let advance = Number(customer.advance_paise) || 0;
+          const saleDelta = totalPaise - (Number(existing.total_paise) || 0);
+          const paymentDelta = amountReceivedPaise - (Number(existing.amount_received_paise) || 0);
+          let invoiceAdvanceCreatedPaise = Number(existing.advance_created_paise) || 0;
+          // Older invoices predate the explicit snapshot. Their own advance is
+          // still recoverable from the saved invoice totals when available.
+          if (!invoiceAdvanceCreatedPaise && existing.prior_outstanding_paise != null) {
+            const coveredBeforeAdvance = (Number(existing.prior_outstanding_paise) || 0)
+              + (Number(existing.total_paise) || 0)
+              - (Number(existing.advance_applied_paise) || 0);
+            invoiceAdvanceCreatedPaise = Math.max(0, (Number(existing.amount_received_paise) || 0) - coveredBeforeAdvance);
+          }
+
+          if (saleDelta) {
+            outstanding += saleDelta;
+            if (outstanding < 0) { advance += -outstanding; outstanding = 0; }
+            db.prepare(`INSERT INTO ledger_entries (customer_id, entry_type, amount_paise, balance_after_paise, reference_type, reference_id, notes)
+              VALUES (?, 'sale_adjustment', ?, ?, 'invoice', ?, ?)`)
+              .run(existing.customer_id, saleDelta, outstanding, existingId, `Invoice update ${invoiceNumber}`);
+          }
+          if (paymentDelta) {
+            if (paymentDelta > 0) {
+              const applied = Math.min(paymentDelta, outstanding);
+              outstanding -= applied;
+              const created = paymentDelta - applied;
+              advance += created;
+              invoiceAdvanceCreatedPaise += created;
+            } else {
+              // First reverse only advance created by this invoice. Any
+              // remaining reduction restores this invoice's outstanding due.
+              const reverseAdvance = Math.min(-paymentDelta, invoiceAdvanceCreatedPaise, advance);
+              advance -= reverseAdvance;
+              invoiceAdvanceCreatedPaise -= reverseAdvance;
+              outstanding += -paymentDelta - reverseAdvance;
+            }
+            db.prepare(`INSERT INTO payments (customer_id, invoice_id, amount_paise, payment_type, notes)
+              VALUES (?, ?, ?, ?, ?)`)
+              .run(existing.customer_id, existingId, paymentDelta, data.paymentMethod || 'cash', `Payment adjustment for ${invoiceNumber}`);
+            db.prepare(`INSERT INTO ledger_entries (customer_id, entry_type, amount_paise, balance_after_paise, reference_type, reference_id, notes, payment_method)
+              VALUES (?, 'payment_adjustment', ?, ?, 'invoice', ?, ?, ?)`)
+              .run(existing.customer_id, -paymentDelta, outstanding, existingId, `Payment adjustment ${invoiceNumber}`, data.paymentMethod || 'cash');
+          }
+          db.prepare('UPDATE customers SET outstanding_paise = ?, advance_paise = ?, updated_at = datetime(\'now\') WHERE id = ?')
+            .run(outstanding, advance, existing.customer_id);
+          db.prepare('UPDATE invoices SET advance_created_paise = ? WHERE id = ?')
+            .run(invoiceAdvanceCreatedPaise, existingId);
+          customerOutstandingPaise = outstanding;
+          customerAdvancePaise = advance;
+        }
+      }
+
       return {
         id: existingId,
         invoiceNumber,
@@ -237,27 +300,32 @@ export function saveInvoice(data) {
         total: fromPaise(totalPaise),
         balanceDue: fromPaise(balanceDuePaise),
         updated: true,
-        priorOutstanding: existing.prior_outstanding_paise == null ? null : fromPaise(existing.prior_outstanding_paise)
+        priorOutstanding: existing.prior_outstanding_paise == null ? null : fromPaise(existing.prior_outstanding_paise),
+        priorAdvance: existing.prior_advance_paise == null ? null : fromPaise(existing.prior_advance_paise),
+        customerOutstanding: customerOutstandingPaise == null ? undefined : fromPaise(customerOutstandingPaise),
+        customerAdvance: customerAdvancePaise == null ? undefined : fromPaise(customerAdvancePaise)
       };
     }
 
     const invoiceNumber = allocateInvoiceNumber(db, data.billingMode, invoiceDate);
-    const priorOutstandingPaise = data.customerId
-      ? Number(db.prepare('SELECT outstanding_paise FROM customers WHERE id = ?').get(data.customerId)?.outstanding_paise || 0)
-      : 0;
+    const priorCustomer = data.customerId
+      ? db.prepare('SELECT outstanding_paise, advance_paise FROM customers WHERE id = ?').get(data.customerId)
+      : null;
+    const priorOutstandingPaise = Number(priorCustomer?.outstanding_paise || 0);
+    const priorAdvancePaise = Number(priorCustomer?.advance_paise || 0);
 
     const invResult = db.prepare(`
       INSERT INTO invoices (
         invoice_number, invoice_date, billing_mode, customer_id, customer_name,
-        subtotal_paise, discount_paise, total_paise, return_credit_paise, amount_received_paise, balance_due_paise, prior_outstanding_paise, notes, is_demo
-      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+        subtotal_paise, discount_paise, total_paise, return_credit_paise, amount_received_paise, balance_due_paise, prior_outstanding_paise, prior_advance_paise, notes, is_demo
+      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
     `).run(
       invoiceNumber,
       invoiceDate,
       data.billingMode,
       data.customerId || null,
       customerName,
-      subtotalPaise, discountPaise, totalPaise, returnPaise, amountReceivedPaise, balanceDuePaise, priorOutstandingPaise,
+      subtotalPaise, discountPaise, totalPaise, returnPaise, amountReceivedPaise, balanceDuePaise, priorOutstandingPaise, priorAdvancePaise,
       data.notes || null,
       data.isDemo ? 1 : 0
     );
@@ -273,6 +341,7 @@ export function saveInvoice(data) {
     let customerOutstandingPaise = null;
     let customerAdvancePaise = null;
     let appliedAdvancePaise = 0;
+    let advanceCreatedPaise = 0;
 
     if (data.customerId) {
       const cust = db.prepare('SELECT * FROM customers WHERE id = ?').get(data.customerId);
@@ -300,6 +369,7 @@ export function saveInvoice(data) {
           outstanding -= payAgainst;
           if (excess > 0 && asAdvance) {
             advance += excess;
+            advanceCreatedPaise += excess;
             db.prepare(`
               INSERT INTO ledger_entries (customer_id, entry_type, amount_paise, balance_after_paise, reference_type, reference_id, notes)
               VALUES (?, 'advance', ?, ?, 'invoice', ?, ?)
@@ -318,7 +388,7 @@ export function saveInvoice(data) {
         }
         db.prepare(`UPDATE customers SET outstanding_paise=?, advance_paise=?, updated_at=datetime('now') WHERE id=?`)
           .run(outstanding, advance, data.customerId);
-        db.prepare('UPDATE invoices SET advance_applied_paise = ? WHERE id = ?').run(appliedAdvancePaise, invoiceId);
+        db.prepare('UPDATE invoices SET advance_applied_paise = ?, advance_created_paise = ? WHERE id = ?').run(appliedAdvancePaise, advanceCreatedPaise, invoiceId);
         customerOutstandingPaise = outstanding;
         customerAdvancePaise = advance;
       }
@@ -332,6 +402,7 @@ export function saveInvoice(data) {
       balanceDue: fromPaise(balanceDuePaise),
       updated: false,
       priorOutstanding: fromPaise(priorOutstandingPaise),
+      priorAdvance: fromPaise(priorAdvancePaise),
       customerOutstanding: customerOutstandingPaise != null ? fromPaise(customerOutstandingPaise) : undefined,
       customerAdvance: customerAdvancePaise != null ? fromPaise(customerAdvancePaise) : undefined
     };

@@ -71,6 +71,12 @@ export default function BillSummaryPanel({
     const isSummaryControl = target?.matches?.('[data-billing-summary-focus]');
     if (!isSummaryControl) return;
     event.preventDefault();
+    // Advance checkboxes use Enter only to toggle. Tab and F2 retain their
+    // normal responsibility for moving through Bill Summary controls.
+    if (target instanceof HTMLInputElement && target.type === 'checkbox') {
+      target.click();
+      return;
+    }
     const controls = Array.from(summaryRef.current?.querySelectorAll('[data-billing-summary-focus]') || [])
       .filter((control) => !control.disabled);
     const current = controls.indexOf(target);
