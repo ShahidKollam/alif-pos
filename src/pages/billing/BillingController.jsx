@@ -837,7 +837,6 @@ export default function Billing({ showToast }) {
               <thead className="sticky top-0 z-10"><tr>
                 <th className="text-center" style={{ width: 36 }}>#</th>
                 <th>Product</th>
-                <th style={{ width: 100 }}>Category</th>
                 <th className="text-center" style={{ width: 64 }}>Unit</th>
                 <th className="text-center" style={{ width: 72 }}>Qty</th>
                 <th className="text-center" style={{ width: 36 }} title="Verified">✓</th>
@@ -881,7 +880,6 @@ export default function Billing({ showToast }) {
                           </div>
                         )}
                       </td>
-                      <td className="text-xs text-slate-600">{row.productId ? ((row.category && String(row.category).trim()) || 'General') : '—'}</td>
                       <td className="text-center text-xs text-slate-600">{row.productId ? (unitLabels[row.unit] || row.unit || '—') : '—'}</td>
                       <td className="text-center">
                         <input ref={(el) => { if (el) qtyInputRefs.current[row.rowKey] = el; }} type="number" min="0" step="1" disabled={!row.productId} value={row.quantity}

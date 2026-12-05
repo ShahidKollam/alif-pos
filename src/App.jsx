@@ -168,11 +168,6 @@ export default function App() {
         if (page === 'billing') window.dispatchEvent(new CustomEvent('alif:print-bill'));
         return;
       }
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
-        e.preventDefault();
-        window.dispatchEvent(new CustomEvent('alif:toggle-sidebar'));
-        return;
-      }
       if (e.altKey && e.key.toLowerCase() === 'w') {
         e.preventDefault();
         if (page === 'billing') window.dispatchEvent(new CustomEvent('alif:whatsapp-bill'));

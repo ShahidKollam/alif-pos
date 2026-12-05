@@ -62,6 +62,21 @@ export default function BillSummaryPanel({
     actionRefs.current[next]?.focus();
   }
 
+  function onSummaryKeyDown(event) {
+    if (event.key !== 'Enter' || event.defaultPrevented) return;
+    const target = event.target;
+    // Let action buttons retain their normal Enter activation. For editable
+    // summary controls, Enter behaves like an efficient forward Tab.
+    if (target instanceof HTMLButtonElement) return;
+    const isSummaryControl = target?.matches?.('[data-billing-summary-focus]');
+    if (!isSummaryControl) return;
+    event.preventDefault();
+    const controls = Array.from(summaryRef.current?.querySelectorAll('[data-billing-summary-focus]') || [])
+      .filter((control) => !control.disabled);
+    const current = controls.indexOf(target);
+    controls[current + 1]?.focus();
+  }
+
   function setPayMethod(id) {
     if (id === 'both') {
       const half = received > 0 ? String(received) : (tab.amountReceived || '');
@@ -110,7 +125,7 @@ export default function BillSummaryPanel({
   }
 
   return (
-    <aside ref={summaryRef} className="w-[300px] xl:w-[320px] shrink-0 border-l border-[#cbd5e1] bg-white flex flex-col overflow-hidden">
+    <aside ref={summaryRef} onKeyDownCapture={onSummaryKeyDown} className="w-[300px] xl:w-[320px] shrink-0 border-l border-[#cbd5e1] bg-white flex flex-col overflow-hidden">
       <div className="px-3 py-2 border-b border-[#cbd5e1] bg-[#dbe7f8]">
         <div className="text-[11px] font-bold text-black uppercase tracking-wide">Bill summary</div>
         <div className="text-xs text-black/70 font-medium truncate">
