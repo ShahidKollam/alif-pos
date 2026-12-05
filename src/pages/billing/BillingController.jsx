@@ -297,7 +297,7 @@ export default function Billing({ showToast }) {
     const patch = {
       savedInvoiceId: inv.id, invoiceNo: inv.invoiceNumber, invoiceDate: inv.invoiceDate || null, billMode: inv.billingMode === 'retail' ? 'retail' : 'wholesale',
       customerId: inv.customerId || null, customerName: inv.customerName || '', customerQuery: inv.customerName || '',
-      customerPhone: phone, customerOutstanding: invoiceOldBalance, customerAdvance: inv.advanceApplied || advance, discount: inv.discount || 0, discountType: 'amount',
+      customerPhone: phone, customerOutstanding: invoiceOldBalance, customerAdvance: inv.priorAdvance == null ? (inv.advanceApplied || advance) : inv.priorAdvance, discount: inv.discount || 0, discountType: 'amount',
       amountReceived: inv.amountReceived != null ? String(inv.amountReceived) : '', amountEdited: true, applyAdvance: Number(inv.advanceApplied) > 0, notes: inv.notes || '', items,
       payMethod: 'cash', cashAmount: '', upiAmount: '', returnItems
     };
@@ -532,8 +532,9 @@ export default function Billing({ showToast }) {
         invoiceDate: result.invoiceDate || tab.invoiceDate || null
       };
       if (result.priorOutstanding != null) balPatch.customerOutstanding = result.priorOutstanding;
-      if (result.customerAdvance != null) balPatch.customerAdvance = result.customerAdvance;
-      if (result.customerAdvance != null && Number(result.customerAdvance) <= 0) balPatch.applyAdvance = false;
+      // Keep the advance that existed before this bill. A new advance created
+      // by an overpayment on this bill must not be offered back to this bill.
+      if (result.priorAdvance != null) balPatch.customerAdvance = result.priorAdvance;
       updateTab(tab.id, balPatch);
       try {
         const list = await api.customers.list({ activeOnly: true });
