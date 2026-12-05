@@ -19,7 +19,7 @@ import {
 import useBillCalculations from './hooks/useBillCalculations';
 import BillingTabs from './components/BillingTabs';
 import AddCustomerModal from './components/AddCustomerModal';
-import ReturnModal from './components/ReturnModal';
+import InlineReturnTable from './components/InlineReturnTable';
 import BillPreviewModal from './components/BillPreviewModal';
 import RateCalculatorModal from './components/RateCalculatorModal';
 import { buildWhatsAppText as buildBillText, printBillHtml } from './utils/billPrintTemplate';
@@ -60,6 +60,7 @@ export default function Billing({ showToast }) {
   const verifyRefs = useRef({});
   const wrRef = useRef(null);
   const customerInputRef = useRef(null);
+  const returnProductInputRef = useRef(null);
   const billNoInputRef = useRef(null);
   const focusTargetRef = useRef('customer'); // 'customer' | 'billNo' — set before activating a new tab
   const tableWrapRef = useRef(null);
@@ -127,7 +128,13 @@ export default function Billing({ showToast }) {
     const onAddCust = () => openAddCustomer();
     const onFocusCustomer = () => customerInputRef.current?.focus();
     const onLast = () => openLastSavedBill();
-    const onReturn = () => setReturnOpen(true);
+    const onReturn = () => {
+      setReturnOpen((open) => {
+        const next = !open;
+        if (next) setTimeout(() => returnProductInputRef.current?.focus(), 0);
+        return next;
+      });
+    };
     const onRemoveCurrentItem = () => {
       const focusedElement = document.activeElement;
       const index = tab.items.findIndex((item) => (
@@ -264,6 +271,8 @@ export default function Billing({ showToast }) {
       rateOverride: it.unitPrice != null ? String(it.unitPrice) : '', verified: !!it.verified, hasPersonalPrice: false
     }));
     items.push(emptyRow());
+    const returnItems = (inv.returnItems || []).map((it) => ({ rowKey: nextRowKey(), productId: it.productId, productName: it.productName || '', quantity: it.quantity, wholesalePrice: 0, retailPrice: 0, rateOverride: it.unitPrice != null ? String(it.unitPrice) : '', verified: false, hasPersonalPrice: false }));
+    returnItems.push({ ...emptyRow(), quantity: 0 });
     let phone = '';
     let outstanding = 0;
     let advance = 0;
@@ -284,12 +293,13 @@ export default function Billing({ showToast }) {
         } catch (_) {}
       }
     }
+    const invoiceOldBalance = inv.priorOutstanding == null ? outstanding : inv.priorOutstanding;
     const patch = {
       savedInvoiceId: inv.id, invoiceNo: inv.invoiceNumber, invoiceDate: inv.invoiceDate || null, billMode: inv.billingMode === 'retail' ? 'retail' : 'wholesale',
       customerId: inv.customerId || null, customerName: inv.customerName || '', customerQuery: inv.customerName || '',
-      customerPhone: phone, customerOutstanding: outstanding, customerAdvance: inv.advanceApplied || advance, discount: inv.discount || 0, discountType: 'amount',
+      customerPhone: phone, customerOutstanding: invoiceOldBalance, customerAdvance: inv.priorAdvance == null ? (inv.advanceApplied || advance) : inv.priorAdvance, discount: inv.discount || 0, discountType: 'amount',
       amountReceived: inv.amountReceived != null ? String(inv.amountReceived) : '', amountEdited: true, applyAdvance: Number(inv.advanceApplied) > 0, notes: inv.notes || '', items,
-      payMethod: 'cash', cashAmount: '', upiAmount: ''
+      payMethod: 'cash', cashAmount: '', upiAmount: '', returnItems
     };
     if (preferTabId) { updateTab(preferTabId, patch); setActiveId(preferTabId); }
     else {
@@ -344,6 +354,17 @@ export default function Billing({ showToast }) {
   }
 
   async function openLastSavedBill() {
+    const focusBillNumberAtEnd = () => {
+      // Wait for the selected/opened tab to render before placing a plain caret
+      // at the end of the bill number (do not select the number).
+      setTimeout(() => {
+        const input = billNoInputRef.current;
+        if (!input) return;
+        input.focus();
+        const end = input.value.length;
+        input.setSelectionRange?.(end, end);
+      }, 80);
+    };
     let id = getLastSavedId();
     try { if (!id) id = Number(sessionStorage.getItem('alif_last_bill_id')) || null; } catch (_) {}
     if (!id) {
@@ -351,11 +372,12 @@ export default function Billing({ showToast }) {
     }
     if (!id) { showToast('No previous bill to open', 'error'); return; }
     const existing = tabs.find((x) => x.savedInvoiceId === id);
-    if (existing) { setActiveId(existing.id); showToast('Switched to last bill', 'success'); return; }
+    if (existing) { setActiveId(existing.id); focusBillNumberAtEnd(); showToast('Switched to last bill', 'success'); return; }
     try {
       const inv = await api.invoices.get(id);
       if (!inv) { showToast('Last bill not found', 'error'); return; }
       await loadInvoiceIntoTab(inv, null);
+      focusBillNumberAtEnd();
     } catch (e) { showToast(e.message || 'Could not open last bill', 'error'); }
   }
 
@@ -416,6 +438,20 @@ export default function Billing({ showToast }) {
     setItems(items);
   }
 
+  function updateReturnRow(rowKey, patch) {
+    const rows = (tab.returnItems || []).map((r) => r.rowKey === rowKey ? { ...r, ...patch } : r);
+    updateTab(tab.id, { returnItems: rows.some((r) => !r.productId) ? rows : [...rows, { ...emptyRow(), quantity: 0 }] });
+  }
+  function pickReturnProduct(rowKey, product) {
+    if ((tab.returnItems || []).some((r) => r.productId === product.id && r.rowKey !== rowKey)) { showToast('Item already in returns', 'error'); return; }
+    updateReturnRow(rowKey, { productId: product.id, productName: product.name, category: product.category || null, unit: product.unit || null, stock: product.currentStock, wholesalePrice: product.wholesalePrice, retailPrice: product.retailPrice, mrp: product.mrp, quantity: 0, rateOverride: '' });
+  }
+  function removeReturnRow(rowKey) {
+    let rows = (tab.returnItems || []).filter((r) => r.rowKey !== rowKey);
+    if (!rows.length || rows.every((r) => r.productId)) rows = [...rows, { ...emptyRow(), quantity: 0 }];
+    updateTab(tab.id, { returnItems: rows });
+  }
+
   const rateOf = (item) => {
     if (item.rateOverride !== '' && item.rateOverride != null && !Number.isNaN(Number(item.rateOverride))) return Number(item.rateOverride);
     return tab.billMode === 'retail' ? item.retailPrice : item.wholesalePrice;
@@ -439,6 +475,9 @@ export default function Billing({ showToast }) {
     received,
     stillDue,
     excess,
+    returnCredit,
+    returnItems,
+    returnAmount,
   } = useBillCalculations(tab, rateOf);
 
   useEffect(() => {
@@ -464,9 +503,6 @@ export default function Billing({ showToast }) {
       } else if (pm === 'upi') {
         const payLine = 'Payment: UPI';
         if (!notesOut.includes('Payment: UPI') && !notesOut.includes('Payment: Cash')) notesOut = notesOut ? `${notesOut}\n${payLine}` : payLine;
-      } else {
-        const payLine = 'Payment: Cash';
-        if (!notesOut.includes('Payment: Cash') && !notesOut.includes('Payment: UPI')) notesOut = notesOut ? `${notesOut}\n${payLine}` : payLine;
       }
       const result = await api.invoices.save({
         invoiceId: tab.savedInvoiceId || undefined,
@@ -482,33 +518,27 @@ export default function Billing({ showToast }) {
           priceMode: tab.billMode === 'retail' ? 'retail' : 'wholesale',
           unitPrice: i.rateOverride !== '' && i.rateOverride != null ? Number(i.rateOverride) : undefined,
           verified: !!i.verified
-        }))
+        })),
+        returnItems: returnItems.map((i) => ({ productId: i.productId, productName: i.productName, quantity: Number(i.quantity) || 0, unitPrice: i.rateOverride !== '' && i.rateOverride != null ? Number(i.rateOverride) : undefined }))
       });
       setLastSaved(result.id, result.invoiceNumber);
       try { sessionStorage.setItem('alif_last_bill_id', String(result.id)); sessionStorage.setItem('alif_last_bill_no', result.invoiceNumber); } catch (_) {}
       showToast(`${result.updated ? 'Updated' : 'Saved'} ${result.invoiceNumber}`, 'success');
-      // Refresh Old Balance / Advance on this tab so cleared balances do not reappear
+      // An invoice's old balance is the balance before this sale, never the
+      // customer's new outstanding (which includes this invoice's own due).
       const balPatch = {
         savedInvoiceId: result.id,
         invoiceNo: result.invoiceNumber,
         invoiceDate: result.invoiceDate || tab.invoiceDate || null
       };
-      if (result.customerOutstanding != null) balPatch.customerOutstanding = result.customerOutstanding;
-      if (result.customerAdvance != null) balPatch.customerAdvance = result.customerAdvance;
-      if (result.customerAdvance != null && Number(result.customerAdvance) <= 0) balPatch.applyAdvance = false;
+      if (result.priorOutstanding != null) balPatch.customerOutstanding = result.priorOutstanding;
+      // Keep the advance that existed before this bill. A new advance created
+      // by an overpayment on this bill must not be offered back to this bill.
+      if (result.priorAdvance != null) balPatch.customerAdvance = result.priorAdvance;
       updateTab(tab.id, balPatch);
       try {
         const list = await api.customers.list({ activeOnly: true });
         setCustomers(list);
-        if (tab.customerId && result.customerOutstanding == null) {
-          const c = list.find((x) => Number(x.id) === Number(tab.customerId));
-          if (c) {
-            updateTab(tab.id, {
-              customerOutstanding: c.outstanding || 0,
-              customerAdvance: c.advance || 0
-            });
-          }
-        }
       } catch (_) {}
     } catch (err) { showToast(err.message || 'Save failed', 'error'); }
     finally { setSaving(false); }
@@ -527,6 +557,8 @@ export default function Billing({ showToast }) {
       paidAmount,
       balanceAmount,
       appliedAdvance,
+      returnCredit,
+      returnAmount,
       excess,
       rateOf,
       itemAmount,
@@ -781,7 +813,6 @@ export default function Billing({ showToast }) {
                   </div>
                 )}
               </div>
-              <button type="button" onClick={() => setReturnOpen(true)} className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-blue-700 hover:text-blue-900" title="Return from earlier bill (F8 / Alt+R)"><RotateCcw size={13} /> Return</button>
             </div>
             <div className="col-span-4 md:col-span-2">
               <label className="block text-[11px] font-bold text-black mb-0.5">W / R</label>
@@ -806,12 +837,12 @@ export default function Billing({ showToast }) {
             </div>
           </div>
 
+
           <div ref={tableWrapRef} className="pos-table-wrap flex-1 min-h-0 overflow-auto mb-2 relative">
             <table className="pos-table">
               <thead className="sticky top-0 z-10"><tr>
                 <th className="text-center" style={{ width: 36 }}>#</th>
                 <th>Product</th>
-                <th style={{ width: 100 }}>Category</th>
                 <th className="text-center" style={{ width: 64 }}>Unit</th>
                 <th className="text-center" style={{ width: 72 }}>Qty</th>
                 <th className="text-center" style={{ width: 36 }} title="Verified">✓</th>
@@ -855,7 +886,6 @@ export default function Billing({ showToast }) {
                           </div>
                         )}
                       </td>
-                      <td className="text-xs text-slate-600">{row.productId ? ((row.category && String(row.category).trim()) || 'General') : '—'}</td>
                       <td className="text-center text-xs text-slate-600">{row.productId ? (unitLabels[row.unit] || row.unit || '—') : '—'}</td>
                       <td className="text-center">
                         <input ref={(el) => { if (el) qtyInputRefs.current[row.rowKey] = el; }} type="number" min="0" step="1" disabled={!row.productId} value={row.quantity}
@@ -904,6 +934,8 @@ export default function Billing({ showToast }) {
             </table>
           </div>
 
+          <button type="button" onClick={() => { setReturnOpen((open) => !open); setTimeout(() => returnProductInputRef.current?.focus(), 0); }} className={`shrink-0 mb-2 w-full rounded-lg border px-3 py-2 text-left text-xs font-bold transition ${returnOpen ? 'border-rose-400 bg-rose-50 text-rose-800' : 'border-slate-300 bg-white text-slate-700 hover:border-rose-300 hover:bg-rose-50'}`} title="Add return items (Alt+R)"><RotateCcw size={14} className="mr-2 inline" /> Return Items <span className="font-normal text-rose-700">— returned stock is added back on save</span><span className="float-right">{returnOpen ? '▲' : '▼'}</span></button>
+          {returnOpen && <InlineReturnTable items={tab.returnItems || [{ ...emptyRow(), quantity: 0 }]} billMode={tab.billMode} onPick={pickReturnProduct} onChange={updateReturnRow} onRemove={removeReturnRow} search={(q) => api.products.search(q)} inputRef={returnProductInputRef} />}
           <div className="shrink-0 mb-1">
             <label className="block text-[11px] font-bold text-black mb-0.5">Notes</label>
             <textarea className="field bg-white min-h-[48px] resize-y" placeholder="Thank you for your business!" value={tab.notes || ''} onChange={(e) => updateTab(tab.id, { notes: e.target.value })} />
@@ -923,6 +955,8 @@ export default function Billing({ showToast }) {
             excess={excess}
             customerAdvance={customerAdvance}
             appliedAdvance={appliedAdvance}
+            returnCredit={returnCredit}
+            returnAmount={returnAmount}
             saving={saving}
             hasItems={filledItems.length > 0 || (!!tab.customerId && oldBalance > 0 && received > 0)}
             onUpdateTab={(patch) => updateTab(tab.id, patch)}
@@ -937,25 +971,10 @@ export default function Billing({ showToast }) {
         open={previewOpen}
         ctx={billPrintCtx()}
         onClose={() => setPreviewOpen(false)}
+        onSave={saveBill}
         onPrint={() => { setPreviewOpen(false); printBill(); }}
         onWhatsApp={() => { setPreviewOpen(false); shareWhatsApp(); }}
       />
-
-      <ReturnModal
-        open={returnOpen}
-        customerId={tab.customerId}
-        customerName={tab.customerName}
-        showToast={showToast}
-        onClose={() => setReturnOpen(false)}
-        onSaved={(result) => {
-          const returnedCustomer = customers.find((customer) => Number(customer.id) === Number(result.customerId));
-          if (returnedCustomer && Number(tab.customerId) !== Number(result.customerId)) selectCustomer(returnedCustomer);
-          updateTab(tab.id, { customerAdvance: result.customerAdvance, applyAdvance: true, amountEdited: false });
-          setCustomers((list) => list.map((customer) => Number(customer.id) === Number(tab.customerId) ? { ...customer, advance: result.customerAdvance } : customer));
-          showToast(`Return saved · ${formatINR(result.amount)} added as advance`, 'success');
-        }}
-      />
-
 
       <AddCustomerModal
         open={addCustOpen}

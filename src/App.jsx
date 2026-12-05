@@ -63,6 +63,15 @@ export default function App() {
     return () => window.removeEventListener('alif:collapse-sidebar', collapse);
   }, []);
 
+  useEffect(() => {
+    const toggle = () => {
+      setSidebarCollapsed((value) => !value);
+      setSidebarPinned(false);
+    };
+    window.addEventListener('alif:toggle-sidebar', toggle);
+    return () => window.removeEventListener('alif:toggle-sidebar', toggle);
+  }, []);
+
   const toggleFullscreen = useCallback(async () => {
     try {
       if (!document.fullscreenElement) {

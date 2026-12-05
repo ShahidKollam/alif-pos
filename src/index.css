@@ -71,6 +71,16 @@ html, body, #root {
 .pos-table tbody tr.table-row-selected:hover td {
   background: #dbeafe !important;
 }
+
+/* Returns are deliberately visually distinct from sale lines: never inherit the
+   billing table's blue hover/focus/selected states. */
+.return-items-table .pos-table tbody tr:nth-child(even) td { background: #fff1f2; }
+.return-items-table .pos-table tbody tr:hover td,
+.return-items-table .pos-table tbody tr:focus-within td { background: #ffe4e6; }
+.return-items-table .pos-table tbody tr:focus-within td:first-child { border-left-color: #f87171; }
+.return-items-table .pos-table tbody tr:focus-within td:last-child { border-right-color: #f87171; }
+.return-items-table .pos-table tbody tr.table-row-selected td,
+.return-items-table .pos-table tbody tr.table-row-selected:hover td { background: #fecdd3; }
 .pos-table th.num,
 .pos-table td.num,
 .pos-table .text-right { text-align: right !important; }

@@ -35,7 +35,7 @@ export function emptyRow() {
 export function newTab() {
   return {
     id: `t${tabSeq++}`, walkInNo: walkInSeq++, invoiceNo: '', savedInvoiceId: null, invoiceDate: null, customerId: null, customerName: '', customerQuery: '', customerPhone: '',
-    customerOutstanding: 0, customerAdvance: 0, billMode: 'wholesale', items: [emptyRow()], discount: 0, discountType: 'amount', amountReceived: '', amountEdited: false, treatExcessAsAdvance: true, applyAdvance: false, notes: '', payMethod: 'cash', cashAmount: '', upiAmount: ''
+    customerOutstanding: 0, customerAdvance: 0, billMode: 'wholesale', items: [emptyRow()], returnItems: [emptyRow()], discount: 0, discountType: 'amount', amountReceived: '', amountEdited: false, treatExcessAsAdvance: true, applyAdvance: false, notes: '', payMethod: 'cash', cashAmount: '', upiAmount: ''
   };
 }
 
@@ -77,6 +77,7 @@ export function initFromStorage() {
         customerAdvance: t.customerAdvance || 0,
         billMode: t.billMode === 'retail' ? 'retail' : 'wholesale',
         items: migrateItems(t.items),
+        returnItems: migrateItems(t.returnItems),
         discount: t.discount || 0,
         discountType: t.discountType === 'percent' ? 'percent' : 'amount',
         amountReceived: t.amountReceived != null ? t.amountReceived : '',

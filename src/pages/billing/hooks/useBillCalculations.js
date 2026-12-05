@@ -25,7 +25,10 @@ export default function useBillCalculations(tab, rateOf) {
     return Math.min(roundMoney(discountRaw), subtotal);
   })();
 
-  const billAmount = roundMoney(subtotal - discountVal);
+  const returnCredit = Number(tab?.returnCredit) || 0;
+  const returnItems = useMemo(() => (tab?.returnItems || []).filter((i) => i.productId && Number(i.quantity) > 0), [tab?.returnItems]);
+  const returnAmount = useMemo(() => roundMoney(returnItems.reduce((sum, i) => sum + (Number(rateOf(i)) || 0) * (Number(i.quantity) || 0), 0)), [returnItems, rateOf]);
+  const billAmount = roundMoney(Math.max(0, subtotal - discountVal - returnCredit - returnAmount));
   const oldBalance = tab?.customerOutstanding || 0;
   const totalAmount = roundMoney(billAmount + oldBalance);
   const paidAmount = Number(tab?.amountReceived) || 0;
@@ -64,5 +67,8 @@ export default function useBillCalculations(tab, rateOf) {
     received,
     stillDue,
     excess,
+    returnCredit,
+    returnItems,
+    returnAmount,
   };
 }

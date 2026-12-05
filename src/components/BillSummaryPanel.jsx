@@ -26,6 +26,7 @@ export default function BillSummaryPanel({
   excess,
   customerAdvance = 0,
   appliedAdvance = 0,
+  returnAmount = 0,
   saving,
   hasItems,
   onUpdateTab,
@@ -59,6 +60,27 @@ export default function BillSummaryPanel({
     event.preventDefault();
     const next = event.key === 'ArrowUp' ? Math.max(0, index - 1) : Math.min(3, index + 1);
     actionRefs.current[next]?.focus();
+  }
+
+  function onSummaryKeyDown(event) {
+    if (event.key !== 'Enter' || event.defaultPrevented) return;
+    const target = event.target;
+    // Let action buttons retain their normal Enter activation. For editable
+    // summary controls, Enter behaves like an efficient forward Tab.
+    if (target instanceof HTMLButtonElement) return;
+    const isSummaryControl = target?.matches?.('[data-billing-summary-focus]');
+    if (!isSummaryControl) return;
+    event.preventDefault();
+    // Advance checkboxes use Enter only to toggle. Tab and F2 retain their
+    // normal responsibility for moving through Bill Summary controls.
+    if (target instanceof HTMLInputElement && target.type === 'checkbox') {
+      target.click();
+      return;
+    }
+    const controls = Array.from(summaryRef.current?.querySelectorAll('[data-billing-summary-focus]') || [])
+      .filter((control) => !control.disabled);
+    const current = controls.indexOf(target);
+    controls[current + 1]?.focus();
   }
 
   function setPayMethod(id) {
@@ -109,7 +131,7 @@ export default function BillSummaryPanel({
   }
 
   return (
-    <aside ref={summaryRef} className="w-[300px] xl:w-[320px] shrink-0 border-l border-[#cbd5e1] bg-white flex flex-col overflow-hidden">
+    <aside ref={summaryRef} onKeyDownCapture={onSummaryKeyDown} className="w-[300px] xl:w-[320px] shrink-0 border-l border-[#cbd5e1] bg-white flex flex-col overflow-hidden">
       <div className="px-3 py-2 border-b border-[#cbd5e1] bg-[#dbe7f8]">
         <div className="text-[11px] font-bold text-black uppercase tracking-wide">Bill summary</div>
         <div className="text-xs text-black/70 font-medium truncate">
@@ -168,6 +190,7 @@ export default function BillSummaryPanel({
             <span className="t-label">Old Balance</span>
             <span className="t-value">{tab.customerId ? formatINR(oldBalance) : '—'}</span>
           </div>
+          {returnAmount > 0 && <div className="t-row bg-rose-50"><span className="t-label text-rose-800">Return Amount</span><span className="t-value text-rose-800">− {formatINR(returnAmount)}</span></div>}
           <div className="t-row t-grand">
             <span className="t-label">Total Amount</span>
             <span className="t-value">{formatINR(totalAmount)}</span>

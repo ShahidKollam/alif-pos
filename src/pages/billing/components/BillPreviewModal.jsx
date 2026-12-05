@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   X,
   Printer,
@@ -55,10 +55,12 @@ export default function BillPreviewModal({
   open,
   ctx,
   onClose,
+  onSave,
   onPrint,
   onWhatsApp,
 }) {
   const [copied, setCopied] = useState(false);
+  const actionRefs = useRef([]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -68,6 +70,12 @@ export default function BillPreviewModal({
     window.addEventListener('keydown', closeOnEscape, true);
     return () => window.removeEventListener('keydown', closeOnEscape, true);
   }, [open, onClose]);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const focusSave = setTimeout(() => actionRefs.current[0]?.focus(), 0);
+    return () => clearTimeout(focusSave);
+  }, [open]);
 
   if (!open || !ctx) return null;
 
@@ -83,6 +91,7 @@ export default function BillPreviewModal({
     paidAmount = 0,
     balanceAmount = 0,
     appliedAdvance = 0,
+    returnAmount = 0,
     excess = 0,
     rateOf,
     itemAmount,
@@ -154,6 +163,19 @@ export default function BillPreviewModal({
         }
       } catch (_) {}
     }
+  }
+
+  async function saveAndFocusPrint() {
+    await onSave?.();
+    requestAnimationFrame(() => actionRefs.current[4]?.focus());
+  }
+
+  function onActionKeyDown(event, index) {
+    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
+    event.preventDefault();
+    const step = event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 1;
+    const next = Math.min(Math.max(index + step, 0), 4);
+    actionRefs.current[next]?.focus();
   }
 
   return (
@@ -344,6 +366,7 @@ export default function BillPreviewModal({
                 : fmt(0)
             }
           />
+          {returnAmount > 0 && <Row label="Return Amount" value={`- ${fmt(returnAmount)}`} />}
 
           <Row
             label="Total Amount"
@@ -416,18 +439,32 @@ export default function BillPreviewModal({
 
         <div className="flex flex-wrap gap-2 px-4 py-3 border-t border-slate-200 shrink-0 bg-slate-50 rounded-b-xl">
           <button
+            ref={(element) => { actionRefs.current[0] = element; }}
+            type="button"
+            className="btn btn-primary flex-1 min-w-[88px]"
+            onClick={saveAndFocusPrint}
+            onKeyDown={(event) => onActionKeyDown(event, 0)}
+          >
+            Save Bill
+          </button>
+
+          <button
+            ref={(element) => { actionRefs.current[1] = element; }}
             type="button"
             className="btn btn-ghost flex-1 min-w-[72px]"
             onClick={onClose}
+            onKeyDown={(event) => onActionKeyDown(event, 1)}
           >
             Close
           </button>
 
           <button
+            ref={(element) => { actionRefs.current[2] = element; }}
             type="button"
             className="btn btn-ghost flex-1 min-w-[72px]"
             onClick={copyBill}
             title="Copy bill text"
+            onKeyDown={(event) => onActionKeyDown(event, 2)}
           >
             {copied ? (
               <Check size={14} />
@@ -439,20 +476,24 @@ export default function BillPreviewModal({
           </button>
 
           <button
+            ref={(element) => { actionRefs.current[3] = element; }}
             type="button"
             className="btn btn-ghost flex-1 min-w-[72px]"
             onClick={() => onWhatsApp?.()}
             title="Send on WhatsApp"
+            onKeyDown={(event) => onActionKeyDown(event, 3)}
           >
             <MessageCircle size={14} />
             WhatsApp
           </button>
 
           <button
+            ref={(element) => { actionRefs.current[4] = element; }}
             type="button"
-            className="btn btn-primary flex-1 min-w-[72px]"
+            className="btn btn-ghost flex-1 min-w-[72px]"
             onClick={() => onPrint?.()}
             title="Print now"
+            onKeyDown={(event) => onActionKeyDown(event, 4)}
           >
             <Printer size={14} />
             Print

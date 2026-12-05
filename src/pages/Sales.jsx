@@ -270,7 +270,7 @@ export default function Sales({ showToast }) {
                   <td>
                     <span className={`badge ${r.billingMode === 'wholesale' ? 'badge-blue' : 'badge-slate'}`}>{r.billingMode}</span>
                   </td>
-                  <td>{r.customerName || '—'}</td>
+                  <td>{r.customerName || 'Walk-in'}</td>
                   <td className="text-right font-medium">{formatINR(r.total)}</td>
                   <td className="text-right text-emerald-700">{formatINR(r.amountReceived)}</td>
                   <td className="text-right text-amber-700">{formatINR(r.balanceDue)}</td>
