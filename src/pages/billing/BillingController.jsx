@@ -847,7 +847,6 @@ export default function Billing({ showToast }) {
                 <th className="text-center" style={{ width: 72 }}>Qty</th>
                 <th className="text-center" style={{ width: 36 }} title="Verified">✓</th>
                 <th className="text-right num" style={{ width: 100 }}>Rate (₹)</th>
-                <th className="text-right num" style={{ width: 90 }}>MRP (₹)</th>
                 <th className="text-right num" style={{ width: 110 }}>Amount (₹)</th>
                 <th className="text-center" style={{ width: 40 }}></th>
               </tr></thead>
@@ -924,7 +923,6 @@ export default function Billing({ showToast }) {
                           </div>
                         ) : <span className="text-slate-300">—</span>}
                       </td>
-                      <td className="text-right num text-slate-600">{row.productId ? formatINR(row.mrp) : '—'}</td>
                       <td className="text-right num font-bold text-black">{row.productId ? formatINR(itemAmount(row)) : '—'}</td>
                       <td className="text-center">{row.productId ? (<button type="button" title="Remove" onClick={() => removeRow(row.rowKey)} className="inline-flex p-1 rounded-md text-slate-400 hover:text-red-600 hover:bg-red-50"><Trash2 size={14} /></button>) : null}</td>
                     </tr>
