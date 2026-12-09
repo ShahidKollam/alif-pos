@@ -132,7 +132,7 @@ export default function BillSummaryPanel({
 
   return (
     <aside ref={summaryRef} onKeyDownCapture={onSummaryKeyDown} className="billing-summary-panel w-[300px] xl:w-[320px] shrink-0 border-l border-[#cbd5e1] bg-white flex flex-col overflow-hidden">
-      <div className="px-3 py-2 border-b border-[#cbd5e1] bg-[#dbe7f8]">
+      <div className="px-3 py-1.5 border-b border-[#cbd5e1] bg-[#dbe7f8]">
         <div className="text-[11px] font-bold text-black uppercase tracking-wide">Bill summary</div>
         <div className="text-xs text-black font-bold truncate">
           {tab.savedInvoiceId ? (tab.invoiceNo || 'Saved') : 'Draft'} · {tab.billMode === 'retail' ? 'Retail' : 'Wholesale'}
@@ -150,7 +150,7 @@ export default function BillSummaryPanel({
                 tabIndex={0}
                 data-billing-summary-focus
                 onKeyDown={onDiscountSegKey}
-                className="flex rounded-md border border-slate-200 overflow-hidden h-[28px] bg-white shrink-0 outline-none focus:ring-2 focus:ring-blue-300"
+                className="flex rounded-md border border-slate-200 overflow-hidden h-[26px] bg-white shrink-0 outline-none focus:ring-2 focus:ring-blue-300"
                 title="← → or ↑ ↓ to switch · ₹ / %"
               >
                 <button
@@ -204,7 +204,7 @@ export default function BillSummaryPanel({
               tabIndex={0}
               data-billing-summary-focus
               onKeyDown={onPaySegKey}
-              className="flex rounded-md border border-slate-200 overflow-hidden h-[30px] bg-white shrink-0 outline-none focus:ring-2 focus:ring-blue-300"
+              className="flex rounded-md border border-slate-200 overflow-hidden h-[26px] bg-white shrink-0 outline-none focus:ring-2 focus:ring-blue-300"
               title="← → or ↑ ↓ · C cash · U UPI · B both"
             >
               {PAY_METHODS.map((m) => (
@@ -233,7 +233,7 @@ export default function BillSummaryPanel({
             </div>
           ) : (
             <>
-              <div className="t-row !grid-cols-2 gap-3 bg-slate-50/70 py-2.5">
+              <div className="t-row !grid-cols-2 gap-2 bg-slate-50/70 py-1.5">
                 <label className="min-w-0">
                   <span className="mb-1 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide text-emerald-700"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />Cash</span>
                   <input
@@ -332,12 +332,12 @@ export default function BillSummaryPanel({
           ) : null}
         </div>
       </div>
-      <div className="p-3 border-t border-[#cbd5e1] space-y-2 bg-[#f8fafc]">
+      <div className="p-2 border-t border-[#cbd5e1] space-y-1.5 bg-[#f8fafc]">
         <button
           ref={(el) => { actionRefs.current[0] = el; }}
           type="button"
           data-billing-summary-focus
-          className="btn btn-primary w-full py-2.5"
+          className="btn btn-primary w-full py-2"
           onClick={onSave}
           disabled={saving || !hasItems}
           onKeyDown={(e) => onActionKeyDown(e, 0)}
