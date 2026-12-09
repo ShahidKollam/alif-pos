@@ -1,6 +1,12 @@
 import { ipcMain, app } from 'electron';
 import * as h from '../database/settings.js';
 import { asString } from './validate.js';
+import {
+  getUpdaterStatus,
+  checkForUpdates,
+  downloadUpdate,
+  quitAndInstall
+} from '../services/updater.js';
 
 function wrap(fn) {
   return async (...args) => {
@@ -27,4 +33,10 @@ export function registerSettingsIpc() {
     isPackaged: app.isPackaged,
     userData: app.getPath('userData')
   })));
+
+  // Software updates (production only; safe no-op in dev)
+  ipcMain.handle('updater:status', wrap(() => getUpdaterStatus()));
+  ipcMain.handle('updater:check', wrap(() => checkForUpdates()));
+  ipcMain.handle('updater:download', wrap(() => downloadUpdate()));
+  ipcMain.handle('updater:install', wrap(() => quitAndInstall()));
 }
