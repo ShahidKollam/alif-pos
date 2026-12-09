@@ -131,10 +131,10 @@ export default function BillSummaryPanel({
   }
 
   return (
-    <aside ref={summaryRef} onKeyDownCapture={onSummaryKeyDown} className="w-[300px] xl:w-[320px] shrink-0 border-l border-[#cbd5e1] bg-white flex flex-col overflow-hidden">
+    <aside ref={summaryRef} onKeyDownCapture={onSummaryKeyDown} className="billing-summary-panel w-[300px] xl:w-[320px] shrink-0 border-l border-[#cbd5e1] bg-white flex flex-col overflow-hidden">
       <div className="px-3 py-2 border-b border-[#cbd5e1] bg-[#dbe7f8]">
         <div className="text-[11px] font-bold text-black uppercase tracking-wide">Bill summary</div>
-        <div className="text-xs text-black/70 font-medium truncate">
+        <div className="text-xs text-black font-bold truncate">
           {tab.savedInvoiceId ? (tab.invoiceNo || 'Saved') : 'Draft'} · {tab.billMode === 'retail' ? 'Retail' : 'Wholesale'}
         </div>
       </div>

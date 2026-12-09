@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { Trash2, Plus, X, UserPlus, RotateCcw } from 'lucide-react';
 import { api } from '../../utils/api';
 import { formatINR, roundMoney } from '../../utils/money';
@@ -39,7 +40,7 @@ export default function Billing({ showToast }) {
   const [suggestions, setSuggestions] = useState([]);
   const [showSug, setShowSug] = useState(false);
   const [highlight, setHighlight] = useState(-1);
-  const [sugUp, setSugUp] = useState(false);
+  const [dropdownPosition, setDropdownPosition] = useState(null);
   const [addCustOpen, setAddCustOpen] = useState(false);
   const [addCustName, setAddCustName] = useState('');
   const [addCustPhone, setAddCustPhone] = useState('');
@@ -70,6 +71,17 @@ export default function Billing({ showToast }) {
 
   useEffect(() => { suggestionsRef.current = suggestions; }, [suggestions]);
   useEffect(() => { highlightRef.current = highlight; }, [highlight]);
+  useEffect(() => {
+    if (!showSug || !activeRowKey) return undefined;
+    const updatePosition = () => placeDropdown(activeRowKey);
+    updatePosition();
+    window.addEventListener('resize', updatePosition);
+    window.addEventListener('scroll', updatePosition, true);
+    return () => {
+      window.removeEventListener('resize', updatePosition);
+      window.removeEventListener('scroll', updatePosition, true);
+    };
+  }, [showSug, activeRowKey]);
   useEffect(() => {
     if (highlight < 0 || !listBoxRef.current) return;
     const el = listBoxRef.current.querySelector(`[data-sug-idx="${highlight}"]`);
@@ -622,11 +634,26 @@ export default function Billing({ showToast }) {
 
   function placeDropdown(rowKey) {
     try {
-      const wrap = tableWrapRef.current; const input = productInputRefs.current[rowKey];
-      if (!wrap || !input) { setSugUp(false); return; }
-      const wr = wrap.getBoundingClientRect(); const ir = input.getBoundingClientRect();
-      setSugUp((wr.bottom - ir.bottom) < 180);
-    } catch { setSugUp(false); }
+      const input = productInputRefs.current[rowKey];
+      if (!input) { setDropdownPosition(null); return; }
+      const rect = input.getBoundingClientRect();
+      const gutter = 8;
+      const viewportWidth = window.innerWidth;
+      const viewportHeight = window.innerHeight;
+      const width = Math.min(rect.width, viewportWidth - gutter * 2);
+      const left = Math.min(Math.max(gutter, rect.left), viewportWidth - width - gutter);
+      const spaceBelow = viewportHeight - rect.bottom - gutter;
+      const spaceAbove = rect.top - gutter;
+      const opensUp = spaceBelow < 180 && spaceAbove > spaceBelow;
+      setDropdownPosition({
+        left,
+        width,
+        maxHeight: Math.max(96, Math.min(192, opensUp ? spaceAbove : spaceBelow)),
+        ...(opensUp
+          ? { bottom: viewportHeight - rect.top + 4 }
+          : { top: rect.bottom + 4 }),
+      });
+    } catch { setDropdownPosition(null); }
   }
 
   function onProductKey(e, row) {
@@ -668,9 +695,10 @@ export default function Billing({ showToast }) {
     }
     if (e.key === 'Enter') {
       e.preventDefault();
-      const items = tab.items; let next = items[idx + 1];
-      if (!next) { const withEmpty = [...items, emptyRow()]; setItems(withEmpty); next = withEmpty[withEmpty.length - 1]; }
-      requestAnimationFrame(() => { productInputRefs.current[next.rowKey]?.focus(); });
+      // Complete the editable fields in this bill row before moving to the
+      // next item. The rate handler advances to the next row on Enter/Tab.
+      rateInputRefs.current[row.rowKey]?.focus();
+      rateInputRefs.current[row.rowKey]?.select?.();
     }
   }
   function advanceFromRateRow(idx) {
@@ -856,7 +884,7 @@ export default function Billing({ showToast }) {
                   const serial = idx + 1;
                   return (
                     <tr key={row.rowKey}>
-                      <td className="text-center text-slate-500 font-medium">{serial}</td>
+                      <td className="text-center text-black font-bold">{serial}</td>
                       <td className="relative">
                         <input ref={(el) => { if (el) productInputRefs.current[row.rowKey] = el; }}
                           className="w-full bg-transparent border-0 outline-none font-bold text-black text-[13.5px] py-0.5 px-0" placeholder="Type product name…"
@@ -865,27 +893,27 @@ export default function Billing({ showToast }) {
                           onFocus={() => { setActiveRowKey(row.rowKey); setRowQuery(row.productName || ''); setShowSug(false); setSuggestions([]); }}
                           onBlur={() => setTimeout(() => setShowSug(false), 160)}
                           onKeyDown={(e) => { onProductKey(e, row); if (!showSug) onRowNavKey(e, idx); }} />
-                        {isActive && (
-                          <div ref={listBoxRef} role="listbox" className={`absolute left-0 right-0 z-30 bg-white border border-slate-200 rounded-lg shadow-xl max-h-48 overflow-y-auto ${sugUp ? 'bottom-full mb-0.5' : 'top-full mt-0.5'}`}>
+                        {isActive && dropdownPosition && createPortal(
+                          <div ref={listBoxRef} role="listbox" className="fixed z-[9999] overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-xl" style={dropdownPosition}>
                             {suggestions.length === 0 ? <div className="px-3 py-2 text-xs text-slate-500">No match</div> : suggestions.map((p, si) => {
                               const onBill = filledIds.has(p.id);
                               return (
                                 <button key={p.id} type="button" data-sug-idx={si} disabled={onBill}
-                                  className={`w-full text-left px-3 py-1.5 text-sm border-b border-slate-50 last:border-0 flex items-center gap-2 ${onBill ? 'opacity-50 cursor-not-allowed bg-slate-50' : si === highlight ? 'bg-blue-100' : 'hover:bg-blue-50'}`}
+                                  className={`w-full text-left px-3 py-2 text-[14px] border-b border-slate-100 last:border-0 flex items-center gap-2 ${onBill ? 'opacity-50 cursor-not-allowed bg-slate-50' : si === highlight ? 'bg-blue-100' : 'hover:bg-blue-50'}`}
                                   onMouseDown={(e) => { e.preventDefault(); if (!onBill) applyProductToRow(row.rowKey, p); else showToast('Item already on this bill', 'error'); }}
                                   onMouseEnter={() => setHighlight(si)}>
                                   <span className="font-bold text-black flex-1 min-w-0 truncate">{p.name}</span>
                                   {onBill && <span className="text-[10px] font-semibold text-amber-700 shrink-0">On bill</span>}
-                                  <span className="text-[11px] text-slate-500 shrink-0 tabular-nums">Stk {p.currentStock}</span>
-                                  <span className="text-[11px] text-slate-600 shrink-0 tabular-nums w-[72px] text-right">W {formatINR(p.wholesalePrice)}</span>
-                                  <span className="text-[11px] text-slate-600 shrink-0 tabular-nums w-[72px] text-right">R {formatINR(p.retailPrice)}</span>
+                                  <span className="text-[12px] text-black font-bold shrink-0 tabular-nums">Stk {p.currentStock}</span>
+                                  <span className="text-[12px] text-black font-bold shrink-0 tabular-nums w-[76px] text-right">W {formatINR(p.wholesalePrice)}</span>
+                                  <span className="text-[12px] text-black font-bold shrink-0 tabular-nums w-[76px] text-right">R {formatINR(p.retailPrice)}</span>
                                 </button>
                               );
                             })}
                           </div>
-                        )}
+                        , document.body)}
                       </td>
-                      <td className="text-center text-xs text-slate-600">{row.productId ? (unitLabels[row.unit] || row.unit || '—') : '—'}</td>
+                      <td className="text-center text-[13px] text-black font-bold">{row.productId ? (unitLabels[row.unit] || row.unit || '—') : '—'}</td>
                       <td className="text-center">
                         <input ref={(el) => { if (el) qtyInputRefs.current[row.rowKey] = el; }} type="number" min="0" step="1" disabled={!row.productId} value={row.quantity}
                           onChange={(e) => updateRow(row.rowKey, { quantity: e.target.value })} onKeyDown={(e) => onQtyKey(e, row, idx)}
@@ -916,7 +944,7 @@ export default function Billing({ showToast }) {
                               />
                             </div>
                             {row.hasPersonalPrice ? (
-                              <span className="text-[10px] text-slate-400 tabular-nums leading-none" title="List rate (W/R)">
+                              <span className="text-[11px] text-black font-bold tabular-nums leading-none" title="List rate (W/R)">
                                 {formatINR(tab.billMode === 'retail' ? row.retailPrice : row.wholesalePrice)}
                               </span>
                             ) : null}

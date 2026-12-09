@@ -271,6 +271,40 @@ input[type=number] { -moz-appearance: textfield; }
 .billing-page .pos-table tbody tr:focus-within td:first-child { border-left-color: #1e3a8a; }
 .billing-page .pos-table tbody tr:focus-within td:last-child { border-right-color: #1e3a8a; }
 
+/* Billing needs strong contrast for quick, error-free entry at the counter. */
+.billing-page .pos-table th {
+  color: #000;
+  font-size: 12px;
+  font-weight: 800;
+}
+.billing-page .pos-table td {
+  color: #000;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+.billing-page .pos-table td input:not([type="checkbox"]) {
+  color: #000;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+.billing-summary-panel .totals-card .t-row {
+  color: #000;
+  font-size: 14px;
+  font-weight: 700;
+}
+.billing-summary-panel .totals-card .t-label,
+.billing-summary-panel .totals-card .t-value,
+.billing-summary-panel .totals-card .t-row label,
+.billing-summary-panel .totals-card .t-row span,
+.billing-summary-panel .totals-card .t-row input {
+  color: #000 !important;
+  font-weight: 700;
+}
+.billing-summary-panel .totals-card .t-grand .t-value {
+  color: #000;
+  font-weight: 800;
+}
+
 .badge {
   display: inline-flex; align-items: center;
   font-size: 10px; font-weight: 600;
