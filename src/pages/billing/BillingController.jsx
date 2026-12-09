@@ -854,7 +854,7 @@ export default function Billing({ showToast }) {
               <tbody>
                 {tab.items.map((row, idx) => {
                   const isActive = activeRowKey === row.rowKey && showSug && (rowQuery || '').trim().length > 0;
-                  const serial = row.productId ? filledItems.findIndex((f) => f.rowKey === row.rowKey) + 1 : '·';
+                  const serial = idx + 1;
                   return (
                     <tr key={row.rowKey}>
                       <td className="text-center text-slate-500 font-medium">{serial}</td>

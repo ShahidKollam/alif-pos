@@ -32,10 +32,14 @@ export function emptyRow() {
   return { rowKey: `r${rowSeq++}`, productId: null, productName: '', category: null, unit: null, stock: null, wholesalePrice: 0, retailPrice: 0, mrp: 0, quantity: '', rateOverride: '', verified: false, hasPersonalPrice: false };
 }
 
+function emptyBillRows(count = 10) {
+  return Array.from({ length: count }, () => emptyRow());
+}
+
 export function newTab() {
   return {
     id: `t${tabSeq++}`, walkInNo: walkInSeq++, invoiceNo: '', savedInvoiceId: null, invoiceDate: null, customerId: null, customerName: '', customerQuery: '', customerPhone: '',
-    customerOutstanding: 0, customerAdvance: 0, billMode: 'wholesale', items: [emptyRow()], returnItems: [emptyRow()], discount: 0, discountType: 'amount', amountReceived: '', amountEdited: false, treatExcessAsAdvance: true, applyAdvance: false, notes: '', payMethod: 'cash', cashAmount: '', upiAmount: ''
+    customerOutstanding: 0, customerAdvance: 0, billMode: 'wholesale', items: emptyBillRows(), returnItems: [emptyRow()], discount: 0, discountType: 'amount', amountReceived: '', amountEdited: false, treatExcessAsAdvance: true, applyAdvance: false, notes: '', payMethod: 'cash', cashAmount: '', upiAmount: ''
   };
 }
 
@@ -90,6 +94,7 @@ export function initFromStorage() {
         upiAmount: t.upiAmount || ''
       };
       if (!base.savedInvoiceId) base.invoiceNo = '';
+      if (base.items.every((item) => !item.productId)) base.items = emptyBillRows();
       const last = base.items[base.items.length - 1];
       if (last?.productId) base.items = [...base.items, emptyRow()];
       return base;

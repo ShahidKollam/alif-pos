@@ -99,7 +99,7 @@ html, body, #root {
 .pos-table-wrap .pos-table th:last-child,
 .pos-table-wrap .pos-table td:last-child { border-right: none; }
 .pos-table-wrap .pos-table thead tr th { border-top: none; }
-.pos-table-wrap .pos-table tbody tr:last-child td { border-bottom: none; }
+.pos-table-wrap .pos-table tbody tr:last-child td { border-bottom: 1px solid var(--color-line); }
 
 .page-toolbar {
   display: flex;
