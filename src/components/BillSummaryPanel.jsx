@@ -337,7 +337,7 @@ export default function BillSummaryPanel({
           ref={(el) => { actionRefs.current[0] = el; }}
           type="button"
           data-billing-summary-focus
-          className="btn btn-primary btn-billing-action w-full"
+          className="btn btn-ghost btn-billing-action w-full"
           onClick={onSave}
           disabled={saving || !hasItems}
           onKeyDown={(e) => onActionKeyDown(e, 0)}
