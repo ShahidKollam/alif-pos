@@ -55,7 +55,23 @@ export default function BillSummaryPanel({
   const payMethod = tab.payMethod || 'cash';
   const discountType = tab.discountType || 'amount';
 
+  function summaryControls() {
+    return Array.from(summaryRef.current?.querySelectorAll('[data-billing-summary-focus]') || [])
+      .filter((control) => !control.disabled);
+  }
+
+  function moveSummaryFocus(target, direction) {
+    const controls = summaryControls();
+    const current = controls.indexOf(target);
+    if (current < 0) return;
+    const next = direction === 'previous'
+      ? Math.max(0, current - 1)
+      : Math.min(controls.length - 1, current + 1);
+    controls[next]?.focus();
+  }
+
   function onActionKeyDown(event, index) {
+    if (event.defaultPrevented) return;
     if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
     event.preventDefault();
     const next = event.key === 'ArrowUp' ? Math.max(0, index - 1) : Math.min(3, index + 1);
@@ -63,13 +79,20 @@ export default function BillSummaryPanel({
   }
 
   function onSummaryKeyDown(event) {
-    if (event.key !== 'Enter' || event.defaultPrevented) return;
     const target = event.target;
+    const isSummaryControl = target?.matches?.('[data-billing-summary-focus]');
+    if (!isSummaryControl || event.defaultPrevented) return;
+
+    if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+      event.preventDefault();
+      moveSummaryFocus(target, event.key === 'ArrowUp' ? 'previous' : 'next');
+      return;
+    }
+
+    if (event.key !== 'Enter') return;
     // Let action buttons retain their normal Enter activation. For editable
     // summary controls, Enter behaves like an efficient forward Tab.
     if (target instanceof HTMLButtonElement) return;
-    const isSummaryControl = target?.matches?.('[data-billing-summary-focus]');
-    if (!isSummaryControl) return;
     event.preventDefault();
     // Advance checkboxes use Enter only to toggle. Tab and F2 retain their
     // normal responsibility for moving through Bill Summary controls.
@@ -77,8 +100,7 @@ export default function BillSummaryPanel({
       target.click();
       return;
     }
-    const controls = Array.from(summaryRef.current?.querySelectorAll('[data-billing-summary-focus]') || [])
-      .filter((control) => !control.disabled);
+    const controls = summaryControls();
     const current = controls.indexOf(target);
     controls[current + 1]?.focus();
   }
@@ -98,6 +120,7 @@ export default function BillSummaryPanel({
   }
 
   function onDiscountSegKey(e) {
+    if (e.defaultPrevented) return;
     if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
       e.preventDefault();
       onUpdateTab({ discountType: 'amount', amountEdited: false });
@@ -114,6 +137,7 @@ export default function BillSummaryPanel({
   }
 
   function onPaySegKey(e) {
+    if (e.defaultPrevented) return;
     const order = ['cash', 'upi', 'both'];
     const idx = order.indexOf(payMethod);
     if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
@@ -128,6 +152,12 @@ export default function BillSummaryPanel({
       else if (k === 'u') { e.preventDefault(); setPayMethod('upi'); }
       else if (k === 'b') { e.preventDefault(); setPayMethod('both'); }
     }
+  }
+
+  function onSplitPaymentKey(e) {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    moveSummaryFocus(e.currentTarget, e.key === 'ArrowLeft' ? 'previous' : 'next');
   }
 
   return (
@@ -242,6 +272,7 @@ export default function BillSummaryPanel({
                     data-billing-summary-focus
                     value={tab.cashAmount ?? ''}
                     onFocus={(e) => e.target.select()}
+                    onKeyDown={onSplitPaymentKey}
                     onChange={(e) => {
                       const cashAmount = e.target.value;
                       const total = (Number(cashAmount) || 0) + (Number(tab.upiAmount) || 0);
@@ -259,6 +290,7 @@ export default function BillSummaryPanel({
                     data-billing-summary-focus
                     value={tab.upiAmount ?? ''}
                     onFocus={(e) => e.target.select()}
+                    onKeyDown={onSplitPaymentKey}
                     onChange={(e) => {
                       const upiAmount = e.target.value;
                       const total = (Number(tab.cashAmount) || 0) + (Number(upiAmount) || 0);

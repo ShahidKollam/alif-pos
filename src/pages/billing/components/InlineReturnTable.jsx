@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { Trash2 } from 'lucide-react';
 import { formatINR } from '../../../utils/money';
 
-export default function InlineReturnTable({ items, billMode, onPick, onChange, onRemove, search, inputRef }) {
+export default function InlineReturnTable({ items, billMode, onPick, onChange, onRemove, search, inputRef, onArrowDownPastLast }) {
   const [activeKey, setActiveKey] = useState(null);
   const [query, setQuery] = useState('');
   const [suggestions, setSuggestions] = useState([]);
@@ -112,7 +112,8 @@ export default function InlineReturnTable({ items, billMode, onPick, onChange, o
     }
     if (event.key === 'ArrowDown' && !sugOpen) {
       event.preventDefault();
-      focusCell('product', Math.min(index + 1, items.length - 1));
+      if (index >= items.length - 1) onArrowDownPastLast?.();
+      else focusCell('product', index + 1);
       return;
     }
     if (event.key === 'ArrowUp' && !sugOpen) {
@@ -130,7 +131,11 @@ export default function InlineReturnTable({ items, billMode, onPick, onChange, o
   function onQtyKey(event, row, index) {
     if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
       event.preventDefault();
-      if (event.key === 'ArrowDown') focusCell('qty', Math.min(index + 1, items.length - 1));
+      if (event.key === 'ArrowDown') {
+        const next = items.findIndex((item, itemIndex) => itemIndex > index && item.productId);
+        if (next >= 0) focusCell('qty', next);
+        else onArrowDownPastLast?.();
+      }
       else focusCell('qty', Math.max(index - 1, 0));
       return;
     }
@@ -154,7 +159,11 @@ export default function InlineReturnTable({ items, billMode, onPick, onChange, o
   function onRateKey(event, row, index) {
     if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
       event.preventDefault();
-      if (event.key === 'ArrowDown') focusCell('rate', Math.min(index + 1, items.length - 1));
+      if (event.key === 'ArrowDown') {
+        const next = items.findIndex((item, itemIndex) => itemIndex > index && item.productId);
+        if (next >= 0) focusCell('rate', next);
+        else onArrowDownPastLast?.();
+      }
       else focusCell('rate', Math.max(index - 1, 0));
       return;
     }
