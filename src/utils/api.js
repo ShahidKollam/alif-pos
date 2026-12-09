@@ -65,6 +65,13 @@ export const api = {
   app: {
     info: () => a() ? a().app.info() : Promise.resolve({ name: 'Alif POS', version: 'dev' })
   },
+  updater: {
+    status: () => a()?.updater?.status ? a().updater.status() : Promise.resolve({ currentVersion: 'dev' }),
+    check: () => a()?.updater?.check ? a().updater.check() : Promise.resolve({ message: 'Updates only in installed app' }),
+    download: () => a()?.updater?.download ? a().updater.download() : Promise.resolve({}),
+    install: () => a()?.updater?.install ? a().updater.install() : Promise.resolve({ ok: false }),
+    onStatus: (cb) => (a()?.updater?.onStatus ? a().updater.onStatus(cb) : () => {})
+  },
   openExternal: (url) => a() && a().openExternal ? a().openExternal(url) : Promise.resolve(window.open(url, '_blank')),
   /** Silent print HTML to Windows default printer (no dialog). Electron only. */
   printHtml: (html) => (a() && a().printHtml ? a().printHtml(html) : Promise.resolve({ ok: false, error: 'not-electron' })),
