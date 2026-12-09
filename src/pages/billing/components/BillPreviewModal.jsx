@@ -93,7 +93,6 @@ export default function BillPreviewModal({
     appliedAdvance = 0,
     returnAmount = 0,
     excess = 0,
-    rateOf,
     itemAmount,
   } = ctx;
 
@@ -250,7 +249,7 @@ export default function BillPreviewModal({
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[340px] text-[12px] border-collapse">
+              <table className="w-full min-w-[410px] text-[12px] border-collapse">
                 <thead>
                   <tr className="border-b border-black/40">
                     <th className="text-left font-semibold pb-2 pr-2 w-[25px]">
@@ -258,11 +257,11 @@ export default function BillPreviewModal({
                     </th>
 
                     <th className="text-left font-semibold pb-2 pr-2">
-                      Item
+                      MRP
                     </th>
 
-                    <th className="text-right font-semibold pb-2 px-1">
-                      Rate
+                    <th className="text-left font-semibold pb-2 pr-2">
+                      Item
                     </th>
 
                     <th className="text-right font-semibold pb-2 px-1">
@@ -285,7 +284,7 @@ export default function BillPreviewModal({
                       it.productName || ''
                     ).trim();
 
-                    const rate = fmt(rateOf(it));
+                    const mrp = fmt(it.mrp);
 
                     const qty = String(
                       Number(it.quantity) || 0
@@ -303,11 +302,11 @@ export default function BillPreviewModal({
                         </td>
 
                         <td className="py-[5px] pr-2 whitespace-nowrap">
-                          {name}
+                          {mrp}
                         </td>
 
-                        <td className="py-[5px] px-1 text-right tabular-nums whitespace-nowrap">
-                          {rate}
+                        <td className="py-[5px] pr-2 whitespace-nowrap">
+                          {name}
                         </td>
 
                         <td className="py-[5px] px-1 text-right tabular-nums whitespace-nowrap">

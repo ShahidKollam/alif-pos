@@ -4,6 +4,7 @@ import { fileURLToPath } from 'url';
 import { initDatabase } from './database/db.js';
 import { registerAllIpc } from './ipc/index.js';
 import { logger } from './services/logger.js';
+import { initUpdater } from './services/updater.js';
 import * as productHandlers from './database/products.js';
 import * as settingsHandlers from './database/settings.js';
 
@@ -74,6 +75,7 @@ if (gotLock) {
       }
       registerAllIpc();
       createWindow();
+      initUpdater();
       logger.info('Window ready');
     } catch (err) {
       logger.error('Startup failed', err);

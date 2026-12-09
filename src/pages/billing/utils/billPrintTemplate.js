@@ -191,6 +191,7 @@ function getProductRows(ctx) {
   return filledItems.map((item, index) => ({
     no: index + 1,
     name: String(item.productName || '').trim(),
+    mrp: fmtNum(item.mrp),
     rate: fmtNum(rateOf(item)),
     qty: String(Number(item.quantity) || 0),
     verified: !!item.verified,
@@ -239,17 +240,18 @@ export function buildWhatsAppText(ctx) {
 
   lines.push(separator);
 
-  // Products - one line per item
+  // Products
   if (!products.length) {
     lines.push('(No products - balance payment)');
   } else {
+    lines.push('No  MRP       Item');
     products.forEach((product) => {
-      const name = `${product.no}. ${product.name}${product.verified ? ' ✓' : ''}`;
+      const name = `${String(product.no).padEnd(4)}${product.mrp.padEnd(10)}${product.name}${product.verified ? ' ✓' : ''}`;
 
-      const details =
-        `${product.rate} x ${product.qty} = ${product.amount}`;
+      const details = `Qty ${product.qty} = ${product.amount}`;
 
-      addRow(name, details);
+      lines.push(name);
+      addRow('', details);
     });
   }
 
@@ -382,8 +384,8 @@ export function buildPrintHtml(ctx) {
       <table class="products">
         <colgroup>
           <col class="col-no" />
+          <col class="col-mrp" />
           <col class="col-name" />
-          <col class="col-rate" />
           <col class="col-qty" />
           <col class="col-amount" />
         </colgroup>
@@ -391,8 +393,8 @@ export function buildPrintHtml(ctx) {
         <thead>
           <tr>
             <th>No</th>
+            <th class="right">MRP</th>
             <th class="left">Item</th>
-            <th class="right">Rate</th>
             <th class="right">Qty</th>
             <th class="right">Amount</th>
           </tr>
@@ -403,12 +405,12 @@ export function buildPrintHtml(ctx) {
             <tr>
               <td>${product.no}</td>
 
-              <td class="product-name">
-                ${esc(product.name)}${product.verified ? ' ✓' : ''}
+              <td class="right numeric">
+                ${esc(product.mrp)}
               </td>
 
-              <td class="right numeric">
-                ${esc(product.rate)}
+              <td class="product-name">
+                ${esc(product.name)}${product.verified ? ' ✓' : ''}
               </td>
 
               <td class="right numeric">
@@ -554,19 +556,19 @@ export function buildPrintHtml(ctx) {
     }
 
     .col-no {
-      width: 7%;
+      width: 6%;
+    }
+
+    .col-mrp {
+      width: 16%;
     }
 
     .col-name {
       width: 43%;
     }
 
-    .col-rate {
-      width: 16%;
-    }
-
     .col-qty {
-      width: 11%;
+      width: 12%;
     }
 
     .col-amount {

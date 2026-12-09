@@ -63,6 +63,17 @@ contextBridge.exposeInMainWorld('alif', {
   app: {
     info: () => ipcRenderer.invoke('app:info')
   },
+  updater: {
+    status: () => ipcRenderer.invoke('updater:status'),
+    check: () => ipcRenderer.invoke('updater:check'),
+    download: () => ipcRenderer.invoke('updater:download'),
+    install: () => ipcRenderer.invoke('updater:install'),
+    onStatus: (cb) => {
+      const handler = (_e, data) => cb(data);
+      ipcRenderer.on('updater:status', handler);
+      return () => ipcRenderer.removeListener('updater:status', handler);
+    }
+  },
   openExternal: (url) => ipcRenderer.invoke('shell:openExternal', url),
   printHtml: (html) => ipcRenderer.invoke('shell:printHtml', html)
 });
