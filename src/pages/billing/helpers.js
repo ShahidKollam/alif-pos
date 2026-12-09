@@ -1,24 +1,8 @@
 import { loadBillingSession } from '../../utils/billingPersist';
 
-let tabSeq = 1;
 let rowSeq = 1;
+let tabSeq = 1;
 let walkInSeq = 1;
-
-export let lastSavedInvoiceId = null;
-export let lastSavedInvoiceNumber = null;
-
-export function setLastSaved(id, number) {
-  lastSavedInvoiceId = id;
-  lastSavedInvoiceNumber = number;
-}
-
-export function getLastSavedId() {
-  return lastSavedInvoiceId;
-}
-
-export function resetWalkInSeq() {
-  walkInSeq = 1;
-}
 
 export function nextRowKey() {
   return `r${rowSeq++}`;
@@ -28,8 +12,26 @@ export function nextTabId() {
   return `t${tabSeq++}`;
 }
 
+export function resetWalkInSeq() {
+  walkInSeq = 1;
+}
+
 export function emptyRow() {
-  return { rowKey: `r${rowSeq++}`, productId: null, productName: '', category: null, unit: null, stock: null, wholesalePrice: 0, retailPrice: 0, mrp: 0, quantity: '', rateOverride: '', verified: false, hasPersonalPrice: false };
+  return {
+    rowKey: nextRowKey(),
+    productId: null,
+    productName: '',
+    category: null,
+    unit: null,
+    stock: null,
+    wholesalePrice: 0,
+    retailPrice: 0,
+    mrp: 0,
+    quantity: '',
+    rateOverride: '',
+    verified: false,
+    hasPersonalPrice: false,
+  };
 }
 
 function emptyBillRows(count = 10) {
@@ -39,7 +41,7 @@ function emptyBillRows(count = 10) {
 export function newTab() {
   return {
     id: `t${tabSeq++}`, walkInNo: walkInSeq++, invoiceNo: '', savedInvoiceId: null, invoiceDate: null, customerId: null, customerName: '', customerQuery: '', customerPhone: '',
-    customerOutstanding: 0, customerAdvance: 0, billMode: 'wholesale', items: emptyBillRows(), returnItems: [emptyRow()], discount: 0, discountType: 'amount', amountReceived: '', amountEdited: false, treatExcessAsAdvance: true, applyAdvance: false, notes: '', payMethod: 'cash', cashAmount: '', upiAmount: ''
+    customerOutstanding: 0, customerAdvance: 0, billMode: 'wholesale', items: emptyBillRows(), returnItems: [emptyRow()], returnOpen: false, discount: 0, discountType: 'amount', amountReceived: '', amountEdited: false, treatExcessAsAdvance: true, applyAdvance: false, notes: '', payMethod: 'cash', cashAmount: '', upiAmount: ''
   };
 }
 
@@ -82,6 +84,7 @@ export function initFromStorage() {
         billMode: t.billMode === 'retail' ? 'retail' : 'wholesale',
         items: migrateItems(t.items),
         returnItems: migrateItems(t.returnItems),
+        returnOpen: !!t.returnOpen,
         discount: t.discount || 0,
         discountType: t.discountType === 'percent' ? 'percent' : 'amount',
         amountReceived: t.amountReceived != null ? t.amountReceived : '',
@@ -105,3 +108,7 @@ export function initFromStorage() {
   const t = newTab();
   return { tabs: [t], activeId: t.id };
 }
+
+let lastSavedId = null;
+export function setLastSaved(id) { lastSavedId = id; }
+export function getLastSavedId() { return lastSavedId; }
