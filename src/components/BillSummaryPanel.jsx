@@ -131,8 +131,8 @@ export default function BillSummaryPanel({
   }
 
   return (
-    <aside ref={summaryRef} onKeyDownCapture={onSummaryKeyDown} className="billing-summary-panel w-[300px] xl:w-[320px] shrink-0 border-l border-[#cbd5e1] bg-white flex flex-col overflow-hidden">
-      <div className="px-3 py-1.5 border-b border-[#cbd5e1] bg-[#dbe7f8]">
+    <aside ref={summaryRef} onKeyDownCapture={onSummaryKeyDown} className="billing-summary-panel w-[300px] xl:w-[320px] shrink-0 border-l border-[#1a1a1a] bg-white flex flex-col overflow-hidden">
+      <div className="px-3 py-1.5 border-b border-[#1a1a1a] bg-[#dbe7f8]">
         <div className="text-[11px] font-bold text-black uppercase tracking-wide">Bill summary</div>
         <div className="text-xs text-black font-bold truncate">
           {tab.savedInvoiceId ? (tab.invoiceNo || 'Saved') : 'Draft'} · {tab.billMode === 'retail' ? 'Retail' : 'Wholesale'}
@@ -332,51 +332,51 @@ export default function BillSummaryPanel({
           ) : null}
         </div>
       </div>
-      <div className="p-2 border-t border-[#cbd5e1] space-y-1.5 bg-[#f8fafc]">
+      <div className="p-1.5 border-t border-[#1a1a1a] space-y-1 bg-[#f8fafc]">
         <button
           ref={(el) => { actionRefs.current[0] = el; }}
           type="button"
           data-billing-summary-focus
-          className="btn btn-primary w-full py-2"
+          className="btn btn-primary btn-billing-action w-full"
           onClick={onSave}
           disabled={saving || !hasItems}
           onKeyDown={(e) => onActionKeyDown(e, 0)}
         >
-          <Save size={15} /> {tab.savedInvoiceId ? 'Update Bill' : 'Save Bill'}
+          <Save size={14} /> {tab.savedInvoiceId ? 'Update Bill' : 'Save Bill'}
         </button>
         <button
           ref={(el) => { actionRefs.current[1] = el; }}
           type="button"
           data-billing-summary-focus
-          className="btn btn-ghost w-full"
+          className="btn btn-ghost btn-billing-action w-full"
           onClick={onPreview}
           disabled={!hasItems}
           title="Preview bill before print or WhatsApp"
           onKeyDown={(e) => onActionKeyDown(e, 1)}
         >
-          <Eye size={15} /> Preview Bill
+          <Eye size={14} /> Preview Bill
         </button>
         <button
           ref={(el) => { actionRefs.current[2] = el; }}
           type="button"
           data-billing-summary-focus
-          className="btn btn-ghost w-full"
+          className="btn btn-ghost btn-billing-action w-full"
           onClick={onWhatsApp}
           disabled={!hasItems}
           onKeyDown={(e) => onActionKeyDown(e, 2)}
         >
-          <MessageCircle size={15} /> WhatsApp Bill
+          <MessageCircle size={14} /> WhatsApp Bill
         </button>
         <button
           ref={(el) => { actionRefs.current[3] = el; }}
           type="button"
           data-billing-summary-focus
-          className="btn btn-ghost w-full"
+          className="btn btn-ghost btn-billing-action w-full"
           disabled={!hasItems}
           onClick={onPrint}
           onKeyDown={(e) => onActionKeyDown(e, 3)}
         >
-          <Printer size={15} /> Print Bill
+          <Printer size={14} /> Print Bill
         </button>
       </div>
     </aside>
