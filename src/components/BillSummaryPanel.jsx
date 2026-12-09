@@ -132,22 +132,26 @@ export default function BillSummaryPanel({
 
   return (
     <aside ref={summaryRef} onKeyDownCapture={onSummaryKeyDown} className="billing-summary-panel w-[300px] xl:w-[320px] shrink-0 border-l border-[#cbd5e1] bg-white flex flex-col overflow-hidden">
-      <div className="px-4 py-3 border-b border-[#e2e8f0] shrink-0">
-        <div className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Bill summary</div>
+      <div className="px-3 py-2 border-b border-[#cbd5e1] bg-[#dbe7f8]">
+        <div className="text-[11px] font-bold text-black uppercase tracking-wide">Bill summary</div>
+        <div className="text-xs text-black font-bold truncate">
+          {tab.savedInvoiceId ? (tab.invoiceNo || 'Saved') : 'Draft'} · {tab.billMode === 'retail' ? 'Retail' : 'Wholesale'}
+        </div>
       </div>
-      <div className="flex-1 overflow-y-auto px-3 py-2 space-y-0.5 text-[13px]">
+      <div className="flex-1 overflow-y-auto">
+        <div className="totals-card border-0 rounded-none shadow-none">
           <div className="t-row"><span className="t-label">Subtotal</span><span className="t-value">{formatINR(subtotal)}</span></div>
-          <div className="t-row items-center">
+          <div className="t-row items-center gap-1">
             <span className="t-label">Discount</span>
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1 flex-1 justify-end">
               <div
                 role="group"
                 aria-label="Discount type"
                 tabIndex={0}
                 data-billing-summary-focus
                 onKeyDown={onDiscountSegKey}
-                className="flex rounded-md border border-slate-200 overflow-hidden h-[30px] bg-white shrink-0 outline-none focus:ring-2 focus:ring-blue-300"
-                title="← → or ↑ ↓ · ₹ amount · % percent"
+                className="flex rounded-md border border-slate-200 overflow-hidden h-[28px] bg-white shrink-0 outline-none focus:ring-2 focus:ring-blue-300"
+                title="← → or ↑ ↓ to switch · ₹ / %"
               >
                 <button
                   type="button"
@@ -326,47 +330,53 @@ export default function BillSummaryPanel({
               </label>
             </div>
           ) : null}
+        </div>
       </div>
-      <div className="border-t border-[#e2e8f0] p-3 grid grid-cols-2 gap-2 shrink-0">
+      <div className="p-3 border-t border-[#cbd5e1] space-y-2 bg-[#f8fafc]">
         <button
-          type="button"
           ref={(el) => { actionRefs.current[0] = el; }}
-          onKeyDown={(e) => onActionKeyDown(e, 0)}
-          disabled={!hasItems || saving}
+          type="button"
+          data-billing-summary-focus
+          className="btn btn-primary w-full py-2.5"
           onClick={onSave}
-          className="btn btn-primary col-span-2 h-10 font-bold gap-2"
+          disabled={saving || !hasItems}
+          onKeyDown={(e) => onActionKeyDown(e, 0)}
         >
-          <Save size={16} /> {saving ? 'Saving…' : 'Save bill'}
+          <Save size={15} /> {tab.savedInvoiceId ? 'Update Bill' : 'Save Bill'}
         </button>
         <button
-          type="button"
           ref={(el) => { actionRefs.current[1] = el; }}
-          onKeyDown={(e) => onActionKeyDown(e, 1)}
+          type="button"
+          data-billing-summary-focus
+          className="btn btn-ghost w-full"
+          onClick={onPreview}
           disabled={!hasItems}
-          onClick={onWhatsApp}
-          className="btn h-9 gap-1.5 text-emerald-700 border-emerald-200 bg-emerald-50 hover:bg-emerald-100"
+          title="Preview bill before print or WhatsApp"
+          onKeyDown={(e) => onActionKeyDown(e, 1)}
         >
-          <MessageCircle size={15} /> WhatsApp
+          <Eye size={15} /> Preview Bill
         </button>
         <button
-          type="button"
           ref={(el) => { actionRefs.current[2] = el; }}
+          type="button"
+          data-billing-summary-focus
+          className="btn btn-ghost w-full"
+          onClick={onWhatsApp}
+          disabled={!hasItems}
           onKeyDown={(e) => onActionKeyDown(e, 2)}
+        >
+          <MessageCircle size={15} /> WhatsApp Bill
+        </button>
+        <button
+          ref={(el) => { actionRefs.current[3] = el; }}
+          type="button"
+          data-billing-summary-focus
+          className="btn btn-ghost w-full"
           disabled={!hasItems}
           onClick={onPrint}
-          className="btn h-9 gap-1.5"
-        >
-          <Printer size={15} /> Print
-        </button>
-        <button
-          type="button"
-          ref={(el) => { actionRefs.current[3] = el; }}
           onKeyDown={(e) => onActionKeyDown(e, 3)}
-          disabled={!hasItems}
-          onClick={onPreview}
-          className="btn h-9 gap-1.5 col-span-2"
         >
-          <Eye size={15} /> Preview
+          <Printer size={15} /> Print Bill
         </button>
       </div>
     </aside>
