@@ -319,6 +319,51 @@ input[type=number] { -moz-appearance: textfield; }
   width: 100px;
 }
 
+/* Bill summary action buttons: compact + black hover/focus like Save */
+.billing-summary-panel .btn-billing-action {
+  padding: 5px 10px;
+  font-size: 12.5px;
+  min-height: 30px;
+  gap: 5px;
+}
+.billing-summary-panel .btn-billing-action.btn-ghost {
+  border-color: #1a1a1a;
+}
+.billing-summary-panel .btn-billing-action.btn-ghost:hover:not(:disabled),
+.billing-summary-panel .btn-billing-action.btn-ghost:focus {
+  background: #0b1220 !important;
+  color: #ffffff !important;
+  border-color: #0b1220 !important;
+}
+.billing-summary-panel .btn-billing-action.btn-ghost:hover:not(:disabled) svg,
+.billing-summary-panel .btn-billing-action.btn-ghost:focus svg {
+  color: #ffffff !important;
+  stroke: currentColor;
+}
+.billing-summary-panel .btn-billing-action.btn-primary:hover:not(:disabled),
+.billing-summary-panel .btn-billing-action.btn-primary:focus {
+  background: #0b1220 !important;
+  color: #ffffff !important;
+}
+
+/* Darker separators (~90% black) — Bill Summary + Billing table only */
+.billing-summary-panel .totals-card {
+  border-color: #1a1a1a;
+}
+.billing-summary-panel .totals-card .t-row {
+  border-bottom-color: #1a1a1a;
+}
+.billing-page .pos-table th,
+.billing-page .pos-table td {
+  border-color: #1a1a1a;
+}
+.billing-page .pos-table-wrap {
+  border-color: #1a1a1a;
+}
+.billing-page .pos-table-wrap .pos-table tbody tr:last-child td {
+  border-bottom-color: #1a1a1a;
+}
+
 .badge {
   display: inline-flex; align-items: center;
   font-size: 10px; font-weight: 600;
