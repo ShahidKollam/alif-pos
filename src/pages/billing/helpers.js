@@ -1,8 +1,24 @@
 import { loadBillingSession } from '../../utils/billingPersist';
 
-let rowSeq = 1;
 let tabSeq = 1;
+let rowSeq = 1;
 let walkInSeq = 1;
+
+export let lastSavedInvoiceId = null;
+export let lastSavedInvoiceNumber = null;
+
+export function setLastSaved(id, number) {
+  lastSavedInvoiceId = id;
+  lastSavedInvoiceNumber = number;
+}
+
+export function getLastSavedId() {
+  return lastSavedInvoiceId;
+}
+
+export function resetWalkInSeq() {
+  walkInSeq = 1;
+}
 
 export function nextRowKey() {
   return `r${rowSeq++}`;
@@ -12,25 +28,10 @@ export function nextTabId() {
   return `t${tabSeq++}`;
 }
 
-export function resetWalkInSeq() {
-  walkInSeq = 1;
-}
-
 export function emptyRow() {
   return {
-    rowKey: nextRowKey(),
-    productId: null,
-    productName: '',
-    category: null,
-    unit: null,
-    stock: null,
-    wholesalePrice: 0,
-    retailPrice: 0,
-    mrp: 0,
-    quantity: '',
-    rateOverride: '',
-    verified: false,
-    hasPersonalPrice: false,
+    rowKey: nextRowKey(), productId: null, productName: '', category: null, unit: null, stock: null,
+    wholesalePrice: 0, retailPrice: 0, mrp: 0, quantity: '', rateOverride: '', verified: false, hasPersonalPrice: false,
   };
 }
 
@@ -108,7 +109,3 @@ export function initFromStorage() {
   const t = newTab();
   return { tabs: [t], activeId: t.id };
 }
-
-let lastSavedId = null;
-export function setLastSaved(id) { lastSavedId = id; }
-export function getLastSavedId() { return lastSavedId; }
