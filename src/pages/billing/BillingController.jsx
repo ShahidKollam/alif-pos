@@ -666,6 +666,11 @@ export default function Billing({ showToast }) {
       setHighlight((h) => ([...opts].reverse().find(({ i }) => i < h) || opts[opts.length - 1]).i);
     } else if (e.key === 'Enter') {
       e.preventDefault();
+      if (row.productId && !showSug) {
+        qtyInputRefs.current[row.rowKey]?.focus();
+        qtyInputRefs.current[row.rowKey]?.select?.();
+        return;
+      }
       const hi = highlightRef.current;
       let product = (hi >= 0 && list[hi]) || null;
       if (product && filledIds.has(product.id)) product = selectable()[0]?.p || null;
