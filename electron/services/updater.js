@@ -3,9 +3,11 @@
  * Never runs in development. Never auto-installs. Database is untouched
  * (lives in userData, outside the install folder).
  */
-import { autoUpdater } from 'electron-updater';
+import electronUpdater from 'electron-updater';
 import { app, BrowserWindow } from 'electron';
 import { logger } from './logger.js';
+
+const { autoUpdater } = electronUpdater;
 
 let status = {
   checking: false,
