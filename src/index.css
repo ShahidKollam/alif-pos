@@ -1,1 +1,489 @@
-PLACEHOLDER
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Segoe UI", "Inter", system-ui, -apple-system, sans-serif;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --color-page: #eef2f7;
+  --color-card: #ffffff;
+  --color-line: #cbd5e1;
+  --color-line-strong: #94a3b8;
+  --color-text: #0a0a0a;
+  --color-header-bg: #dbe7f8;
+  --color-primary: #0b1220;
+  --color-primary-hover: #162032;
+  --color-sidebar: #0b1220;
+  --color-accent: #1d4ed8;
+}
+
+* { box-sizing: border-box; }
+html, body, #root {
+  height: 100%;
+  margin: 0;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  background: var(--color-page);
+  color: var(--color-text);
+}
+
+/* Compact tables with clear row + column lines */
+.pos-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: #fff;
+  table-layout: auto;
+}
+.pos-table th {
+  text-align: left;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #0a0a0a;
+  background: var(--color-header-bg);
+  border: 1px solid var(--color-line);
+  padding: 6px 8px;
+  white-space: nowrap;
+  line-height: 1.2;
+}
+.pos-table td {
+  padding: 4px 8px;
+  font-size: 12.5px;
+  font-weight: 500;
+  border: 1px solid var(--color-line);
+  vertical-align: middle;
+  color: #0a0a0a;
+  background: #fff;
+  line-height: 1.25;
+}
+.pos-table tbody tr:nth-child(even) td { background: #f8fafc; }
+.pos-table tbody tr:hover td { background: #eff6ff; }
+/* Arrow-key / click selected row: full-row blue fill + left accent (overrides cell bg) */
+.pos-table tbody tr.table-row-selected td {
+  background: #dbeafe !important;
+  border-top-color: #93c5fd;
+  border-bottom-color: #93c5fd;
+}
+.pos-table tbody tr.table-row-selected td:first-child {
+  box-shadow: inset 3px 0 0 0 #1d4ed8;
+  border-left-color: #1d4ed8;
+}
+.pos-table tbody tr.table-row-selected:hover td {
+  background: #dbeafe !important;
+}
+
+/* Returns are deliberately visually distinct from sale lines: never inherit the
+   billing table's blue hover/focus/selected states. */
+.return-items-table .pos-table tbody tr:nth-child(even) td { background: #fff1f2; }
+.return-items-table .pos-table tbody tr:hover td,
+.return-items-table .pos-table tbody tr:focus-within td { background: #ffe4e6; }
+.return-items-table .pos-table tbody tr:focus-within td:first-child { border-left-color: #f87171; }
+.return-items-table .pos-table tbody tr:focus-within td:last-child { border-right-color: #f87171; }
+.return-items-table .pos-table tbody tr.table-row-selected td,
+.return-items-table .pos-table tbody tr.table-row-selected:hover td { background: #fecdd3; }
+
+/* Return table: keep rose focus/hover — do not use billing blue */
+.billing-page .return-items-table .pos-table tbody tr:hover td,
+.billing-page .return-items-table .pos-table tbody tr:focus-within td {
+  background: #ffe4e6 !important;
+  border-top-color: #f87171 !important;
+  border-bottom-color: #f87171 !important;
+}
+.billing-page .return-items-table .pos-table tbody tr:focus-within td:first-child {
+  border-left-color: #f87171 !important;
+  box-shadow: none !important;
+}
+.billing-page .return-items-table .pos-table tbody tr:focus-within td:last-child {
+  border-right-color: #f87171 !important;
+}
+.billing-page .return-items-table .pos-table tbody tr.table-row-selected td,
+.billing-page .return-items-table .pos-table tbody tr.table-row-selected:hover td {
+  background: #fecdd3 !important;
+}
+.pos-table th.num,
+.pos-table td.num,
+.pos-table .text-right { text-align: right !important; }
+.pos-table .text-center { text-align: center !important; }
+
+.pos-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: #fff;
+}
+.pos-table-wrap .pos-table { border: none; }
+.pos-table-wrap .pos-table th:first-child,
+.pos-table-wrap .pos-table td:first-child { border-left: none; }
+.pos-table-wrap .pos-table th:last-child,
+.pos-table-wrap .pos-table td:last-child { border-right: none; }
+.pos-table-wrap .pos-table thead tr th { border-top: none; }
+.pos-table-wrap .pos-table tbody tr:last-child td { border-bottom: 1px solid var(--color-line); }
+
+.page-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-height: 44px;
+  padding: 6px 14px;
+  background: #fff;
+  border-bottom: 1px solid var(--color-line);
+  flex-shrink: 0;
+}
+.page-toolbar h1 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: #0a0a0a;
+  white-space: nowrap;
+  min-width: 80px;
+}
+.page-toolbar .search-field {
+  position: relative;
+  flex: 1 1 200px;
+  max-width: 300px;
+  min-width: 140px;
+}
+.page-toolbar .search-field input {
+  width: 100%;
+  padding: 6px 32px 6px 10px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  background: #fff;
+  color: #0a0a0a;
+}
+.page-toolbar .search-field input:focus {
+  outline: none;
+  border-color: #93c5fd;
+  box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.15);
+}
+.page-toolbar .search-field .search-ico {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #64748b;
+  pointer-events: none;
+}
+
+input, select, textarea, button {
+  color: #0a0a0a;
+}
+input:focus, select:focus, button:focus-visible, textarea:focus {
+  outline: none;
+  border-color: #93c5fd;
+  box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.15);
+}
+button:focus-visible { border-color: transparent; }
+input[type=number]::-webkit-inner-spin-button,
+input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+input[type=number] { -moz-appearance: textfield; }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  border-radius: var(--radius-md);
+  font-size: 13px; font-weight: 600;
+  padding: 7px 12px; border: 1px solid transparent; cursor: pointer;
+  transition: background 0.12s, border-color 0.12s;
+  color: inherit;
+}
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn-primary {
+  background: var(--color-primary);
+  color: #fff !important;
+}
+.btn-primary:hover:not(:disabled) { background: var(--color-primary-hover); }
+
+/* Selected / active blue (accent) — white text & icons for contrast.
+   Needed because global `button { color: #0a0a0a }` overrides Tailwind text-white. */
+.seg-active {
+  background: var(--color-accent) !important;
+  color: #ffffff !important;
+}
+.seg-active svg {
+  color: #ffffff !important;
+  stroke: currentColor;
+}
+
+/* Bill summary Pay-by: distinct selected colors (Cash / UPI / Both) */
+.seg-pay-cash {
+  background: #059669 !important;
+  color: #ffffff !important;
+}
+.seg-pay-upi {
+  background: #2563eb !important;
+  color: #ffffff !important;
+}
+.seg-pay-both {
+  background: #7c3aed !important;
+  color: #ffffff !important;
+}
+
+/* Date range presets — black selected chip needs white text
+   (global button { color: #0a0a0a } beats Tailwind text-white). */
+.date-preset-active {
+  background: #0b1220 !important;
+  color: #ffffff !important;
+}
+.date-preset-btn.date-preset-active {
+  color: #ffffff !important;
+}
+.btn-primary svg,
+.btn-success svg,
+.btn-danger svg {
+  color: #ffffff !important;
+  stroke: currentColor;
+}
+
+.btn-success { background: #059669; color: #fff !important; }
+.btn-ghost {
+  background: #fff;
+  color: #0a0a0a;
+  border-color: var(--color-line);
+}
+.btn-ghost:hover:not(:disabled) { background: #f8fafc; }
+.btn-danger { background: #dc2626; color: #fff !important; }
+
+.field {
+  width: 100%;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  padding: 6px 10px;
+  font-size: 13px;
+  background: #fff;
+  color: #0a0a0a;
+  font-weight: 500;
+}
+.field:focus {
+  border-color: #93c5fd;
+  box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.15);
+}
+.field::placeholder { color: #64748b; font-weight: 400; }
+
+/* Billing is keyboard-first: make the active control and its row unmistakable. */
+.billing-page input:focus,
+.billing-page textarea:focus,
+.billing-page select:focus,
+.billing-page [tabindex]:focus {
+  border-color: #1e3a8a !important;
+  background-color: #eff6ff !important;
+  box-shadow: 0 0 0 3px rgba(30, 58, 138, 0.28) !important;
+  outline: 2px solid #1e3a8a !important;
+  outline-offset: 1px;
+}
+.billing-page button:focus {
+  border-color: #1e3a8a !important;
+  box-shadow: 0 0 0 3px rgba(30, 58, 138, 0.34) !important;
+  outline: 2px solid #1e3a8a !important;
+  outline-offset: 1px;
+}
+.billing-page .btn-primary:focus {
+  background-color: var(--color-primary) !important;
+}
+.billing-page .pos-table tbody tr:focus-within td {
+  background: #dbeafe !important;
+  border-top-color: #1e3a8a;
+  border-bottom-color: #1e3a8a;
+}
+.billing-page .pos-table tbody tr:focus-within td:first-child { border-left-color: #1e3a8a; }
+.billing-page .pos-table tbody tr:focus-within td:last-child { border-right-color: #1e3a8a; }
+
+/* Billing needs strong contrast for quick, error-free entry at the counter. */
+.billing-page .pos-table th {
+  color: #000;
+  font-size: 12px;
+  font-weight: 800;
+}
+.billing-page .pos-table td {
+  color: #000;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+.billing-page .pos-table td input:not([type="checkbox"]) {
+  color: #000;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+.billing-summary-panel .totals-card .t-row {
+  color: #000;
+  font-size: 14px;
+  font-weight: 700;
+}
+.billing-summary-panel .totals-card .t-label,
+.billing-summary-panel .totals-card .t-value,
+.billing-summary-panel .totals-card .t-row label,
+.billing-summary-panel .totals-card .t-row span,
+.billing-summary-panel .totals-card .t-row input {
+  color: #000 !important;
+  font-weight: 700;
+}
+.billing-summary-panel .totals-card .t-grand .t-value {
+  color: #000;
+  font-weight: 800;
+}
+
+/* Compact Bill Summary spacing — font sizes unchanged */
+.billing-summary-panel .totals-card .t-row {
+  gap: 8px;
+  padding: 5px 12px;
+  min-height: 32px;
+}
+.billing-summary-panel .totals-card .t-grand {
+  padding: 8px 12px;
+  min-height: 40px;
+}
+.billing-summary-panel .totals-card .t-row input.field {
+  width: 100px;
+}
+
+/* Bill summary + preview modal actions: same default; black/white on hover/focus */
+.billing-summary-panel .btn-billing-action,
+.bill-preview-modal .btn-billing-action {
+  padding: 5px 10px;
+  font-size: 12.5px;
+  min-height: 30px;
+  gap: 5px;
+  background: #fff;
+  color: #0a0a0a;
+  border: 1px solid #1a1a1a;
+}
+.billing-summary-panel .btn-billing-action:hover:not(:disabled),
+.billing-summary-panel .btn-billing-action:focus,
+.bill-preview-modal .btn-billing-action:hover:not(:disabled),
+.bill-preview-modal .btn-billing-action:focus {
+  background: #0b1220 !important;
+  color: #ffffff !important;
+  border-color: #0b1220 !important;
+}
+.billing-summary-panel .btn-billing-action:hover:not(:disabled) svg,
+.billing-summary-panel .btn-billing-action:focus svg,
+.bill-preview-modal .btn-billing-action:hover:not(:disabled) svg,
+.bill-preview-modal .btn-billing-action:focus svg {
+  color: #ffffff !important;
+  stroke: currentColor;
+}
+
+/* Darker separators (~90% black) — Bill Summary + Billing table only */
+.billing-summary-panel .totals-card {
+  border-color: #1a1a1a;
+}
+.billing-summary-panel .totals-card .t-row {
+  border-bottom-color: #1a1a1a;
+}
+.billing-page .pos-table th,
+.billing-page .pos-table td {
+  border-color: #1a1a1a;
+}
+.billing-page .pos-table-wrap {
+  border-color: #1a1a1a;
+}
+.billing-page .pos-table-wrap .pos-table tbody tr:last-child td {
+  border-bottom-color: #1a1a1a;
+}
+
+/* Tighter bill items + return items rows (spacing only) */
+.billing-page .pos-table th {
+  padding: 4px 6px;
+}
+.billing-page .pos-table td {
+  padding: 2px 6px;
+}
+.billing-page .return-items-table .pos-table th {
+  padding: 4px 6px;
+}
+.billing-page .return-items-table .pos-table td {
+  padding: 2px 6px;
+}
+
+.badge {
+  display: inline-flex; align-items: center;
+  font-size: 10px; font-weight: 600;
+  padding: 2px 7px; border-radius: 999px;
+}
+.badge-green { background: #ecfdf5; color: #065f46; }
+.badge-amber { background: #fffbeb; color: #92400e; }
+.badge-slate { background: #f1f5f9; color: #0a0a0a; }
+.badge-blue { background: #eff6ff; color: #1d4ed8; }
+
+.panel, .soft-card {
+  background: #fff;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+}
+
+.tab-bar {
+  display: flex; align-items: stretch; gap: 3px;
+  background: #e2e8f0; padding: 4px 6px 0; border-bottom: 1px solid var(--color-line);
+}
+.tab {
+  display: flex; align-items: center; gap: 6px;
+  padding: 6px 10px; font-size: 12px; font-weight: 600;
+  color: #0a0a0a;
+  background: #edf1f7;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  border: 1px solid transparent;
+  border-bottom: none; cursor: pointer; max-width: 160px;
+}
+.tab.active {
+  background: #fff; color: #0a0a0a;
+  border-color: var(--color-line);
+  box-shadow: 0 -1px 0 #fff;
+}
+.tab .close { opacity: 0.5; border-radius: 4px; padding: 1px; }
+.tab .close:hover { opacity: 1; background: #fee2e2; color: #b91c1c; }
+
+/* Totals — fixed label/value columns, no wrap break */
+.totals-card {
+  background: #fff;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+.totals-card .t-row {
+  display: grid;
+  grid-template-columns: 1fr minmax(110px, auto);
+  align-items: center;
+  gap: 12px;
+  padding: 8px 14px;
+  font-size: 13px;
+  border-bottom: 1px solid var(--color-line);
+  color: #0a0a0a;
+  min-height: 38px;
+}
+.totals-card .t-row:last-child { border-bottom: none; }
+.totals-card .t-label {
+  color: #0a0a0a;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.totals-card .t-value {
+  font-weight: 700;
+  color: #0a0a0a;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+.totals-card .t-grand {
+  background: #dbe7f8;
+  padding: 12px 14px;
+  min-height: 48px;
+}
+.totals-card .t-grand .t-label {
+  font-weight: 800;
+  font-size: 14px;
+}
+.totals-card .t-grand .t-value {
+  font-weight: 800;
+  font-size: 20px;
+  color: #1d4ed8;
+}
+.totals-card .t-row input.field {
+  width: 110px;
+  justify-self: end;
+  text-align: right;
+  font-weight: 700;
+}
+
+/* Sidebar hover expand helper width handled in component */
