@@ -319,31 +319,26 @@ input[type=number] { -moz-appearance: textfield; }
   width: 100px;
 }
 
-/* Bill summary action buttons: compact + black hover/focus like Save */
+/* Bill summary actions: same default chrome; black/white on hover/focus only */
 .billing-summary-panel .btn-billing-action {
   padding: 5px 10px;
   font-size: 12.5px;
   min-height: 30px;
   gap: 5px;
+  background: #fff;
+  color: #0a0a0a;
+  border: 1px solid #1a1a1a;
 }
-.billing-summary-panel .btn-billing-action.btn-ghost {
-  border-color: #1a1a1a;
-}
-.billing-summary-panel .btn-billing-action.btn-ghost:hover:not(:disabled),
-.billing-summary-panel .btn-billing-action.btn-ghost:focus {
+.billing-summary-panel .btn-billing-action:hover:not(:disabled),
+.billing-summary-panel .btn-billing-action:focus {
   background: #0b1220 !important;
   color: #ffffff !important;
   border-color: #0b1220 !important;
 }
-.billing-summary-panel .btn-billing-action.btn-ghost:hover:not(:disabled) svg,
-.billing-summary-panel .btn-billing-action.btn-ghost:focus svg {
+.billing-summary-panel .btn-billing-action:hover:not(:disabled) svg,
+.billing-summary-panel .btn-billing-action:focus svg {
   color: #ffffff !important;
   stroke: currentColor;
-}
-.billing-summary-panel .btn-billing-action.btn-primary:hover:not(:disabled),
-.billing-summary-panel .btn-billing-action.btn-primary:focus {
-  background: #0b1220 !important;
-  color: #ffffff !important;
 }
 
 /* Darker separators (~90% black) — Bill Summary + Billing table only */
@@ -362,6 +357,20 @@ input[type=number] { -moz-appearance: textfield; }
 }
 .billing-page .pos-table-wrap .pos-table tbody tr:last-child td {
   border-bottom-color: #1a1a1a;
+}
+
+/* Tighter bill items + return items rows (spacing only) */
+.billing-page .pos-table th {
+  padding: 4px 6px;
+}
+.billing-page .pos-table td {
+  padding: 2px 6px;
+}
+.billing-page .return-items-table .pos-table th {
+  padding: 4px 6px;
+}
+.billing-page .return-items-table .pos-table td {
+  padding: 2px 6px;
 }
 
 .badge {
