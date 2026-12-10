@@ -12,7 +12,7 @@ contextBridge.exposeInMainWorld('alif', {
   },
   shell: {
     openExternal: (url) => ipcRenderer.invoke('shell:openExternal', url),
-    printHtml: (html) => ipcRenderer.invoke('shell:printHtml', html)
+    printHtml: (html, options) => ipcRenderer.invoke('shell:printHtml', html, options)
   },
   invoices: {
     nextNumber: (m, invoiceDate) => ipcRenderer.invoke('invoices:nextNumber', m, invoiceDate),
@@ -75,5 +75,6 @@ contextBridge.exposeInMainWorld('alif', {
     }
   },
   openExternal: (url) => ipcRenderer.invoke('shell:openExternal', url),
-  printHtml: (html) => ipcRenderer.invoke('shell:printHtml', html)
+  /** @param {string} html @param {{ silent?: boolean }} [options] silent true = direct, false = dialog */
+  printHtml: (html, options) => ipcRenderer.invoke('shell:printHtml', html, options)
 });

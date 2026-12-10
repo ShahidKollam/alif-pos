@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { Trash2 } from 'lucide-react';
 import { formatINR } from '../../../utils/money';
 
-export default function InlineReturnTable({ items, billMode, onPick, onChange, onRemove, search, inputRef, onArrowDownPastLast }) {
+export default function InlineReturnTable({ items, billMode, onPick, onChange, onRemove, search, inputRef, onArrowDownPastLast, onArrowUpPastFirst }) {
   const [activeKey, setActiveKey] = useState(null);
   const [query, setQuery] = useState('');
   const [suggestions, setSuggestions] = useState([]);
@@ -13,6 +13,15 @@ export default function InlineReturnTable({ items, billMode, onPick, onChange, o
   const qtyEls = useRef({});
   const rateEls = useRef({});
   const rateOf = (row) => Number(row.rateOverride !== '' && row.rateOverride != null ? row.rateOverride : (billMode === 'retail' ? row.retailPrice : row.wholesalePrice)) || 0;
+
+  useEffect(() => {
+    const focusLastReturnItem = () => {
+      const last = items[items.length - 1];
+      if (last) inputEls.current[last.rowKey]?.focus();
+    };
+    window.addEventListener('alif:focus-last-return-item', focusLastReturnItem);
+    return () => window.removeEventListener('alif:focus-last-return-item', focusLastReturnItem);
+  }, [items]);
 
   useEffect(() => {
     const removeFocusedReturnItem = () => {
@@ -118,7 +127,8 @@ export default function InlineReturnTable({ items, billMode, onPick, onChange, o
     }
     if (event.key === 'ArrowUp' && !sugOpen) {
       event.preventDefault();
-      focusCell('product', Math.max(index - 1, 0));
+      if (index <= 0) onArrowUpPastFirst?.();
+      else focusCell('product', index - 1);
       return;
     }
     if (event.key === 'ArrowRight') {
@@ -136,7 +146,11 @@ export default function InlineReturnTable({ items, billMode, onPick, onChange, o
         if (next >= 0) focusCell('qty', next);
         else onArrowDownPastLast?.();
       }
-      else focusCell('qty', Math.max(index - 1, 0));
+      else {
+        const previous = [...items].map((item, itemIndex) => ({ item, itemIndex })).reverse().find(({ item, itemIndex }) => itemIndex < index && item.productId)?.itemIndex;
+        if (previous != null) focusCell('qty', previous);
+        else onArrowUpPastFirst?.();
+      }
       return;
     }
     if (event.key === 'ArrowLeft') {
@@ -164,7 +178,11 @@ export default function InlineReturnTable({ items, billMode, onPick, onChange, o
         if (next >= 0) focusCell('rate', next);
         else onArrowDownPastLast?.();
       }
-      else focusCell('rate', Math.max(index - 1, 0));
+      else {
+        const previous = [...items].map((item, itemIndex) => ({ item, itemIndex })).reverse().find(({ item, itemIndex }) => itemIndex < index && item.productId)?.itemIndex;
+        if (previous != null) focusCell('rate', previous);
+        else onArrowUpPastFirst?.();
+      }
       return;
     }
     if (event.key === 'ArrowLeft') {

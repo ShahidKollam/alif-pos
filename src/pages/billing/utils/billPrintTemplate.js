@@ -874,7 +874,7 @@ export async function printBillHtml(ctx, printFn) {
     if (res && res.ok) {
       return {
         ok: true,
-        silent: true,
+        silent: res.silent !== false,
       };
     }
 
@@ -886,6 +886,7 @@ export async function printBillHtml(ctx, printFn) {
       return {
         ok: false,
         error: res.error || 'Print failed',
+        silent: res.silent,
       };
     }
   } catch (err) {

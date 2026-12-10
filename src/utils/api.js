@@ -73,8 +73,14 @@ export const api = {
     onStatus: (cb) => (a()?.updater?.onStatus ? a().updater.onStatus(cb) : () => {})
   },
   openExternal: (url) => a() && a().openExternal ? a().openExternal(url) : Promise.resolve(window.open(url, '_blank')),
-  /** Silent print HTML to Windows default printer (no dialog). Electron only. */
-  printHtml: (html) => (a() && a().printHtml ? a().printHtml(html) : Promise.resolve({ ok: false, error: 'not-electron' })),
+  /**
+   * Print receipt HTML via Electron.
+   * options.silent true (default) = direct print; false = native print dialog (Ctrl+P).
+   */
+  printHtml: (html, options) =>
+    a() && a().printHtml
+      ? a().printHtml(html, options)
+      : Promise.resolve({ ok: false, error: 'not-electron' }),
   get isElectron() {
     return !!getAlif();
   }

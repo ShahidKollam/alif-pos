@@ -136,7 +136,8 @@ export default function Billing({ showToast }) {
     };
     const onSave = () => saveBill();
     const onWhatsApp = () => shareWhatsApp();
-    const onPrint = () => printBill();
+    const onPrint = () => printBill({ silent: true });
+    const onPrintDialog = () => printBill({ silent: false });
     const onAddCust = () => openAddCustomer();
     const onFocusCustomer = () => customerInputRef.current?.focus();
     const onLast = () => openLastSavedBill();
@@ -169,6 +170,7 @@ export default function Billing({ showToast }) {
     window.addEventListener('alif:save-bill', onSave);
     window.addEventListener('alif:whatsapp-bill', onWhatsApp);
     window.addEventListener('alif:print-bill', onPrint);
+    window.addEventListener('alif:print-bill-dialog', onPrintDialog);
     window.addEventListener('alif:open-add-customer', onAddCust);
     window.addEventListener('alif:focus-billing-customer', onFocusCustomer);
     window.addEventListener('alif:open-last-bill', onLast);
@@ -199,6 +201,7 @@ export default function Billing({ showToast }) {
       window.removeEventListener('alif:save-bill', onSave);
       window.removeEventListener('alif:whatsapp-bill', onWhatsApp);
       window.removeEventListener('alif:print-bill', onPrint);
+      window.removeEventListener('alif:print-bill-dialog', onPrintDialog);
       window.removeEventListener('alif:open-add-customer', onAddCust);
       window.removeEventListener('alif:focus-billing-customer', onFocusCustomer);
       window.removeEventListener('alif:open-last-bill', onLast);
@@ -591,10 +594,15 @@ export default function Billing({ showToast }) {
     return d;
   }
 
-  async function printBill() {
+  /** Print Bill button — direct silent print. Ctrl+P uses silent: false (dialog). */
+  async function printBill(opts = {}) {
+    const silent = opts.silent !== false;
     if (!tab?.savedInvoiceId) { showToast('Save the bill first, then print', 'error'); return; }
     try {
-      const res = await printBillHtml(billPrintCtx(), (html) => api.printHtml(html));
+      const res = await printBillHtml(
+        billPrintCtx(),
+        (html) => api.printHtml(html, { silent })
+      );
       if (res && res.ok === false) showToast(res.error || 'Print failed', 'error');
       else if (res?.silent) showToast('Sent to printer', 'success');
     } catch (err) {
@@ -687,6 +695,19 @@ export default function Billing({ showToast }) {
 
   function focusNotes() {
     requestAnimationFrame(() => notesRef.current?.focus());
+  }
+
+  function focusLastBillItem() {
+    const lastIndex = Math.max(0, (tab.items || []).length - 1);
+    focusCell('product', lastIndex);
+  }
+
+  function focusReturnOrLastBillItem() {
+    if (tab.returnOpen) {
+      window.dispatchEvent(new CustomEvent('alif:focus-last-return-item'));
+      return;
+    }
+    focusLastBillItem();
   }
 
   /** Block number-input spinner; arrows navigate only. */
@@ -1148,10 +1169,10 @@ export default function Billing({ showToast }) {
           </div>
 
           <button type="button" onClick={() => { const next = !tab.returnOpen; updateTab(tab.id, { returnOpen: next }); if (next) setTimeout(() => returnProductInputRef.current?.focus(), 0); }} className={`shrink-0 mb-2 w-full rounded-lg border px-3 py-2 text-left text-xs font-bold transition ${tab.returnOpen ? 'border-rose-400 bg-rose-50 text-rose-800' : 'border-slate-300 bg-white text-slate-700 hover:border-rose-300 hover:bg-rose-50'}`} title="Add return items (Alt+R)"><RotateCcw size={14} className="mr-2 inline" /> Return Items <span className="font-normal text-rose-700">— returned stock is added back on save</span><span className="float-right">{tab.returnOpen ? '▲' : '▼'}</span></button>
-          {tab.returnOpen && <InlineReturnTable items={tab.returnItems || [{ ...emptyRow(), quantity: 0 }]} billMode={tab.billMode} onPick={pickReturnProduct} onChange={updateReturnRow} onRemove={removeReturnRow} search={(q) => api.products.search(q)} inputRef={returnProductInputRef} onArrowDownPastLast={focusNotes} />}
+          {tab.returnOpen && <InlineReturnTable items={tab.returnItems || [{ ...emptyRow(), quantity: 0 }]} billMode={tab.billMode} onPick={pickReturnProduct} onChange={updateReturnRow} onRemove={removeReturnRow} search={(q) => api.products.search(q)} inputRef={returnProductInputRef} onArrowDownPastLast={focusNotes} onArrowUpPastFirst={focusLastBillItem} />}
           <div className="shrink-0 mb-1">
             <label className="block text-[11px] font-bold text-black mb-0.5">Notes</label>
-            <textarea ref={notesRef} className="field bg-white min-h-[48px] resize-y" placeholder="Thank you for your business!" value={tab.notes || ''} onFocus={(e) => e.target.select()} onChange={(e) => updateTab(tab.id, { notes: e.target.value })} />
+            <textarea ref={notesRef} className="field bg-white min-h-[48px] resize-y" placeholder="Thank you for your business!" value={tab.notes || ''} onFocus={(e) => e.target.select()} onChange={(e) => updateTab(tab.id, { notes: e.target.value })} onKeyDown={(e) => { if (e.key === 'ArrowUp') { e.preventDefault(); focusReturnOrLastBillItem(); } }} />
           </div>
           <p className="text-[10px] text-black/45 shrink-0 pb-1">Bill no. Enter to load · F4 bill no. / new tab when items exist · Ctrl+T / F8 new → customer · Ctrl+W close · Alt+1 last bill · F1 help</p>
         </div>
