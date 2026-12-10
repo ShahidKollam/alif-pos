@@ -2,6 +2,7 @@ import { ipcMain, shell, BrowserWindow } from 'electron';
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
+import { logger } from '../services/logger.js';
 
 /**
  * Prefer the native WhatsApp Desktop app over the browser.
@@ -54,9 +55,10 @@ function pxToMicrons(px) {
  * silent: true  → direct print (default printer, no dialog) — Print Bill button
  * silent: false → native print dialog — Ctrl+P (inspect printer / paper size)
  *
- * Thermal (XP-80C) fix: measure content height and pass pageSize in microns
- * so silent jobs are not clipped to the driver's fixed 80×297 mm page.
- * Same HTML, CSS, margins, pageSize and dpi for both modes; only silent differs.
+ * Thermal receipts keep the physical 80 mm page width, while the receipt HTML is
+ * constrained to the XP-80C's 72.1 mm printable width. Height is measured after
+ * that layout has settled so silent jobs do not use the driver's fixed 80×297 mm
+ * page length.
  */
 function printHtml(html, options = {}) {
   const silent = options.silent !== false;
@@ -128,28 +130,57 @@ function printHtml(html, options = {}) {
           }
 
           const pageWidthMicrons = 80000; // 80 mm
+          const printableWidthMicrons = 72100; // XP-80C printable content width
           const padPx = 24;
           const pageHeightMicrons = Math.max(
             pxToMicrons(contentHeightPx + padPx),
             40000
           );
 
-          win.webContents.print(
-            {
-              silent,
-              printBackground: false,
-              color: false,
-              margins: { marginType: 'none' },
-              pageSize: {
-                width: pageWidthMicrons,
-                height: pageHeightMicrons,
-              },
-              dpi: { horizontal: 203, vertical: 203 },
+          let selectedPrinter = 'Windows default printer';
+          try {
+            const printers = await win.webContents.getPrintersAsync();
+            const defaultPrinter = printers.find((printer) => printer.isDefault);
+            if (defaultPrinter?.name) selectedPrinter = defaultPrinter.name;
+          } catch (_) {
+            // Printing still uses Windows' default printer when it cannot be listed.
+          }
+
+          const printOptions = {
+            silent,
+            printBackground: false,
+            margins: { marginType: 'none' },
+            pageSize: {
+              width: pageWidthMicrons,
+              height: pageHeightMicrons,
             },
+          };
+
+          logger.info(
+            'Thermal receipt print requested',
+            JSON.stringify({
+              silent,
+              printer: selectedPrinter,
+              pageWidthMicrons,
+              printableWidthMicrons,
+              pageHeightMicrons,
+              contentHeightPx,
+              printOptions,
+            })
+          );
+
+          win.webContents.print(
+            printOptions,
             (success, failureReason) => {
               clearTimeout(failTimer);
-              if (success) finish({ ok: true, silent });
-              else finish({ ok: false, error: failureReason || 'Print failed', silent });
+              if (success) {
+                logger.info('Thermal receipt print completed', JSON.stringify({ silent, printer: selectedPrinter }));
+                finish({ ok: true, silent });
+              } else {
+                const error = failureReason || 'Print failed';
+                logger.warn('Thermal receipt print failed', JSON.stringify({ silent, printer: selectedPrinter, error }));
+                finish({ ok: false, error, silent });
+              }
             }
           );
         } catch (err) {

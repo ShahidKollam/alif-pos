@@ -335,16 +335,9 @@ export function buildWhatsAppText(ctx) {
    THERMAL PRINT HTML
 -------------------------------------------------- */
 
-export function buildPrintHtml(ctx) {
+export function buildReceiptHtml(ctx) {
   const { tab = {} } = ctx;
   const notes = notesForOutput(tab.notes);
-
-  if (!tab.savedInvoiceId) {
-    return {
-      ok: false,
-      error: 'Save the bill first, then print',
-    };
-  }
 
   const esc = escapeHtml;
 
@@ -387,6 +380,7 @@ export function buildPrintHtml(ctx) {
           <col class="col-mrp" />
           <col class="col-name" />
           <col class="col-qty" />
+          <col class="col-verified" />
           <col class="col-amount" />
         </colgroup>
 
@@ -396,6 +390,7 @@ export function buildPrintHtml(ctx) {
             <th class="right">MRP</th>
             <th class="left">Item</th>
             <th class="right">Qty</th>
+            <th class="center" title="Verified">✓</th>
             <th class="right">Amount</th>
           </tr>
         </thead>
@@ -410,11 +405,15 @@ export function buildPrintHtml(ctx) {
               </td>
 
               <td class="product-name">
-                ${esc(product.name)}${product.verified ? ' ✓' : ''}
+                ${esc(product.name)}
               </td>
 
               <td class="right numeric">
                 ${esc(product.qty)}
+              </td>
+
+              <td class="center verified">
+                ${product.verified ? '✓' : ''}
               </td>
 
               <td class="right numeric">
@@ -488,10 +487,10 @@ export function buildPrintHtml(ctx) {
     }
 
     body {
-      width: 100%;
-      max-width: 80mm;
+      width: 72.1mm;
+      max-width: 100%;
       margin: 0 auto;
-      padding: 3mm;
+      padding: 0;
 
       font-family: Arial, Helvetica, sans-serif;
       font-size: 12px;
@@ -560,31 +559,35 @@ export function buildPrintHtml(ctx) {
     }
 
     .col-mrp {
-      width: 16%;
+      width: 15%;
     }
 
     .col-name {
-      width: 43%;
+      width: 40%;
     }
 
     .col-qty {
-      width: 12%;
+      width: 10%;
+    }
+
+    .col-verified {
+      width: 5%;
     }
 
     .col-amount {
-      width: 23%;
+      width: 24%;
     }
 
     .products th {
       font-size: 10px;
       font-weight: 700;
-      padding: 5px 2px;
+      padding: 3px 2px;
       border-bottom: 1px solid #000000;
       text-align: left;
     }
 
     .products td {
-      padding: 5px 2px;
+      padding: 3px 2px;
       vertical-align: top;
     }
 
@@ -618,6 +621,14 @@ export function buildPrintHtml(ctx) {
       text-align: left;
     }
 
+    .products .center {
+      text-align: center;
+    }
+
+    .verified {
+      font-weight: 700;
+    }
+
     .empty {
       padding: 6px 0;
       font-size: 11px;
@@ -631,7 +642,7 @@ export function buildPrintHtml(ctx) {
       justify-content: space-between;
       align-items: baseline;
       gap: 8px;
-      padding: 2px 0;
+      padding: 1px 0;
       font-size: 12px;
     }
 
@@ -716,7 +727,7 @@ export function buildPrintHtml(ctx) {
     @media print {
       html,
       body {
-        width: 100%;
+        width: 72.1mm;
         max-width: none;
         padding: 0;
         margin: 0;
@@ -724,13 +735,13 @@ export function buildPrintHtml(ctx) {
 
       .receipt {
         width: 100%;
-        max-width: 74mm;
+        max-width: 72.1mm;
         margin: 0 auto;
       }
 
       @page {
         size: auto;
-        margin: 3mm;
+        margin: 0;
       }
     }
 
@@ -852,6 +863,17 @@ export function buildPrintHtml(ctx) {
     ok: true,
     html,
   };
+}
+
+export function buildPrintHtml(ctx) {
+  if (!ctx?.tab?.savedInvoiceId) {
+    return {
+      ok: false,
+      error: 'Save the bill first, then print',
+    };
+  }
+
+  return buildReceiptHtml(ctx);
 }
 
 /* --------------------------------------------------
