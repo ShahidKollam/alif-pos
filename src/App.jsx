@@ -184,8 +184,10 @@ export default function App() {
         return;
       }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'p') {
+        // Native print dialog (silent: false) for printer/paper diagnostics — not the silent Print Bill path
         e.preventDefault();
-        if (page === 'billing') window.dispatchEvent(new CustomEvent('alif:print-bill'));
+        e.stopPropagation();
+        if (page === 'billing') window.dispatchEvent(new CustomEvent('alif:print-bill-dialog'));
         return;
       }
       if (e.altKey && e.key.toLowerCase() === 'w') {
