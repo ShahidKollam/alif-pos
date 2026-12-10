@@ -689,6 +689,19 @@ export default function Billing({ showToast }) {
     requestAnimationFrame(() => notesRef.current?.focus());
   }
 
+  function focusLastBillItem() {
+    const lastIndex = Math.max(0, (tab.items || []).length - 1);
+    focusCell('product', lastIndex);
+  }
+
+  function focusReturnOrLastBillItem() {
+    if (tab.returnOpen) {
+      window.dispatchEvent(new CustomEvent('alif:focus-last-return-item'));
+      return;
+    }
+    focusLastBillItem();
+  }
+
   /** Block number-input spinner; arrows navigate only. */
   function blockNumberSpin(e) {
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
@@ -1148,10 +1161,10 @@ export default function Billing({ showToast }) {
           </div>
 
           <button type="button" onClick={() => { const next = !tab.returnOpen; updateTab(tab.id, { returnOpen: next }); if (next) setTimeout(() => returnProductInputRef.current?.focus(), 0); }} className={`shrink-0 mb-2 w-full rounded-lg border px-3 py-2 text-left text-xs font-bold transition ${tab.returnOpen ? 'border-rose-400 bg-rose-50 text-rose-800' : 'border-slate-300 bg-white text-slate-700 hover:border-rose-300 hover:bg-rose-50'}`} title="Add return items (Alt+R)"><RotateCcw size={14} className="mr-2 inline" /> Return Items <span className="font-normal text-rose-700">— returned stock is added back on save</span><span className="float-right">{tab.returnOpen ? '▲' : '▼'}</span></button>
-          {tab.returnOpen && <InlineReturnTable items={tab.returnItems || [{ ...emptyRow(), quantity: 0 }]} billMode={tab.billMode} onPick={pickReturnProduct} onChange={updateReturnRow} onRemove={removeReturnRow} search={(q) => api.products.search(q)} inputRef={returnProductInputRef} onArrowDownPastLast={focusNotes} />}
+          {tab.returnOpen && <InlineReturnTable items={tab.returnItems || [{ ...emptyRow(), quantity: 0 }]} billMode={tab.billMode} onPick={pickReturnProduct} onChange={updateReturnRow} onRemove={removeReturnRow} search={(q) => api.products.search(q)} inputRef={returnProductInputRef} onArrowDownPastLast={focusNotes} onArrowUpPastFirst={focusLastBillItem} />}
           <div className="shrink-0 mb-1">
             <label className="block text-[11px] font-bold text-black mb-0.5">Notes</label>
-            <textarea ref={notesRef} className="field bg-white min-h-[48px] resize-y" placeholder="Thank you for your business!" value={tab.notes || ''} onFocus={(e) => e.target.select()} onChange={(e) => updateTab(tab.id, { notes: e.target.value })} />
+            <textarea ref={notesRef} className="field bg-white min-h-[48px] resize-y" placeholder="Thank you for your business!" value={tab.notes || ''} onFocus={(e) => e.target.select()} onChange={(e) => updateTab(tab.id, { notes: e.target.value })} onKeyDown={(e) => { if (e.key === 'ArrowUp') { e.preventDefault(); focusReturnOrLastBillItem(); } }} />
           </div>
           <p className="text-[10px] text-black/45 shrink-0 pb-1">Bill no. Enter to load · F4 bill no. / new tab when items exist · Ctrl+T / F8 new → customer · Ctrl+W close · Alt+1 last bill · F1 help</p>
         </div>

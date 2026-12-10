@@ -55,6 +55,26 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    const nonSelectableInputTypes = new Set([
+      'button', 'checkbox', 'color', 'date', 'datetime-local', 'file',
+      'hidden', 'image', 'radio', 'range', 'reset', 'submit', 'time', 'week',
+    ]);
+    const selectFocusedValue = (event) => {
+      const target = event.target;
+      const isTextArea = target instanceof HTMLTextAreaElement;
+      const isEditableInput = target instanceof HTMLInputElement
+        && !target.readOnly
+        && !nonSelectableInputTypes.has(target.type);
+      if (!isTextArea && !isEditableInput) return;
+      requestAnimationFrame(() => {
+        if (document.activeElement === target) target.select();
+      });
+    };
+    document.addEventListener('focusin', selectFocusedValue);
+    return () => document.removeEventListener('focusin', selectFocusedValue);
+  }, []);
+
+  useEffect(() => {
     const collapse = () => {
       setSidebarPinned(false);
       setSidebarCollapsed(true);

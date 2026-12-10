@@ -27,6 +27,14 @@ html, body, #root {
   color: var(--color-text);
 }
 
+/* One consistent, high-contrast selection treatment across the application. */
+::selection,
+input::selection,
+textarea::selection {
+  background: #000000;
+  color: #ffffff;
+}
+
 /* Compact tables with clear row + column lines */
 .pos-table {
   width: 100%;
@@ -57,48 +65,47 @@ html, body, #root {
   line-height: 1.25;
 }
 .pos-table tbody tr:nth-child(even) td { background: #f8fafc; }
-.pos-table tbody tr:hover td { background: #eff6ff; }
-/* Arrow-key / click selected row: full-row blue fill + left accent (overrides cell bg) */
+.pos-table tbody tr:hover td { background: #f5f5f5; }
+/* Arrow-key / click selected row: neutral high-contrast fill + black accent. */
 .pos-table tbody tr.table-row-selected td {
-  background: #dbeafe !important;
-  border-top-color: #93c5fd;
-  border-bottom-color: #93c5fd;
+  background: #e5e5e5 !important;
+  border-top-color: #000;
+  border-bottom-color: #000;
 }
 .pos-table tbody tr.table-row-selected td:first-child {
-  box-shadow: inset 3px 0 0 0 #1d4ed8;
-  border-left-color: #1d4ed8;
+  box-shadow: inset 3px 0 0 0 #000;
+  border-left-color: #000;
 }
 .pos-table tbody tr.table-row-selected:hover td {
-  background: #dbeafe !important;
+  background: #e5e5e5 !important;
 }
 
-/* Returns are deliberately visually distinct from sale lines: never inherit the
-   billing table's blue hover/focus/selected states. */
+/* Returns retain their own table surface while using the same black focus cue. */
 .return-items-table .pos-table tbody tr:nth-child(even) td { background: #fff1f2; }
 .return-items-table .pos-table tbody tr:hover td,
-.return-items-table .pos-table tbody tr:focus-within td { background: #ffe4e6; }
-.return-items-table .pos-table tbody tr:focus-within td:first-child { border-left-color: #f87171; }
-.return-items-table .pos-table tbody tr:focus-within td:last-child { border-right-color: #f87171; }
+.return-items-table .pos-table tbody tr:focus-within td { background: #f5f5f5; }
+.return-items-table .pos-table tbody tr:focus-within td:first-child { border-left-color: #000; }
+.return-items-table .pos-table tbody tr:focus-within td:last-child { border-right-color: #000; }
 .return-items-table .pos-table tbody tr.table-row-selected td,
-.return-items-table .pos-table tbody tr.table-row-selected:hover td { background: #fecdd3; }
+.return-items-table .pos-table tbody tr.table-row-selected:hover td { background: #e5e5e5; }
 
-/* Return table: keep rose focus/hover — do not use billing blue */
+/* Return table focus stays consistent with the main billing table. */
 .billing-page .return-items-table .pos-table tbody tr:hover td,
 .billing-page .return-items-table .pos-table tbody tr:focus-within td {
-  background: #ffe4e6 !important;
-  border-top-color: #f87171 !important;
-  border-bottom-color: #f87171 !important;
+  background: #f5f5f5 !important;
+  border-top-color: #000 !important;
+  border-bottom-color: #000 !important;
 }
 .billing-page .return-items-table .pos-table tbody tr:focus-within td:first-child {
-  border-left-color: #f87171 !important;
+  border-left-color: #000 !important;
   box-shadow: none !important;
 }
 .billing-page .return-items-table .pos-table tbody tr:focus-within td:last-child {
-  border-right-color: #f87171 !important;
+  border-right-color: #000 !important;
 }
 .billing-page .return-items-table .pos-table tbody tr.table-row-selected td,
 .billing-page .return-items-table .pos-table tbody tr.table-row-selected:hover td {
-  background: #fecdd3 !important;
+  background: #e5e5e5 !important;
 }
 .pos-table th.num,
 .pos-table td.num,
@@ -156,8 +163,8 @@ html, body, #root {
 }
 .page-toolbar .search-field input:focus {
   outline: none;
-  border-color: #93c5fd;
-  box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.15);
+  border-color: #000;
+  box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.18);
 }
 .page-toolbar .search-field .search-ico {
   position: absolute;
@@ -173,8 +180,13 @@ input, select, textarea, button {
 }
 input:focus, select:focus, button:focus-visible, textarea:focus {
   outline: none;
-  border-color: #93c5fd;
-  box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.15);
+  border-color: #000;
+  box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.18);
+}
+input:focus, textarea:focus {
+  background: #000 !important;
+  color: #fff !important;
+  caret-color: #fff;
 }
 button:focus-visible { border-color: transparent; }
 input[type=number]::-webkit-inner-spin-button,
@@ -257,8 +269,8 @@ input[type=number] { -moz-appearance: textfield; }
   font-weight: 500;
 }
 .field:focus {
-  border-color: #93c5fd;
-  box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.15);
+  border-color: #000;
+  box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.18);
 }
 .field::placeholder { color: #64748b; font-weight: 400; }
 
@@ -267,28 +279,41 @@ input[type=number] { -moz-appearance: textfield; }
 .billing-page textarea:focus,
 .billing-page select:focus,
 .billing-page [tabindex]:focus {
-  border-color: #1e3a8a !important;
-  background-color: #eff6ff !important;
-  box-shadow: 0 0 0 3px rgba(30, 58, 138, 0.28) !important;
-  outline: 2px solid #1e3a8a !important;
+  border-color: #000 !important;
+  background-color: #000 !important;
+  color: #fff !important;
+  caret-color: #fff;
+  box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.2) !important;
+  outline: 2px solid #000 !important;
   outline-offset: 1px;
 }
 .billing-page button:focus {
-  border-color: #1e3a8a !important;
-  box-shadow: 0 0 0 3px rgba(30, 58, 138, 0.34) !important;
-  outline: 2px solid #1e3a8a !important;
+  border-color: #000 !important;
+  box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.24) !important;
+  outline: 2px solid #000 !important;
   outline-offset: 1px;
 }
 .billing-page .btn-primary:focus {
   background-color: var(--color-primary) !important;
 }
 .billing-page .pos-table tbody tr:focus-within td {
-  background: #dbeafe !important;
-  border-top-color: #1e3a8a;
-  border-bottom-color: #1e3a8a;
+  background: #f5f5f5 !important;
+  border-top-color: #000;
+  border-bottom-color: #000;
 }
-.billing-page .pos-table tbody tr:focus-within td:first-child { border-left-color: #1e3a8a; }
-.billing-page .pos-table tbody tr:focus-within td:last-child { border-right-color: #1e3a8a; }
+.billing-page .pos-table tbody tr:focus-within td:first-child { border-left-color: #000; }
+.billing-page .pos-table tbody tr:focus-within td:last-child { border-right-color: #000; }
+.billing-page .pos-table td:focus-within {
+  background: #000 !important;
+  color: #fff !important;
+  border-color: #000 !important;
+}
+.billing-page .pos-table td:focus-within :is(input, textarea, span) {
+  color: #fff !important;
+}
+.billing-page .pos-table td:focus-within input[type="checkbox"] {
+  accent-color: #fff;
+}
 
 /* Billing needs strong contrast for quick, error-free entry at the counter. */
 .billing-page .pos-table th {
