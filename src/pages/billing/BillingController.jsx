@@ -136,7 +136,8 @@ export default function Billing({ showToast }) {
     };
     const onSave = () => saveBill();
     const onWhatsApp = () => shareWhatsApp();
-    const onPrint = () => printBill();
+    const onPrint = () => printBill({ silent: true });
+    const onPrintDialog = () => printBill({ silent: false });
     const onAddCust = () => openAddCustomer();
     const onFocusCustomer = () => customerInputRef.current?.focus();
     const onLast = () => openLastSavedBill();
@@ -169,6 +170,7 @@ export default function Billing({ showToast }) {
     window.addEventListener('alif:save-bill', onSave);
     window.addEventListener('alif:whatsapp-bill', onWhatsApp);
     window.addEventListener('alif:print-bill', onPrint);
+    window.addEventListener('alif:print-bill-dialog', onPrintDialog);
     window.addEventListener('alif:open-add-customer', onAddCust);
     window.addEventListener('alif:focus-billing-customer', onFocusCustomer);
     window.addEventListener('alif:open-last-bill', onLast);
@@ -199,6 +201,7 @@ export default function Billing({ showToast }) {
       window.removeEventListener('alif:save-bill', onSave);
       window.removeEventListener('alif:whatsapp-bill', onWhatsApp);
       window.removeEventListener('alif:print-bill', onPrint);
+      window.removeEventListener('alif:print-bill-dialog', onPrintDialog);
       window.removeEventListener('alif:open-add-customer', onAddCust);
       window.removeEventListener('alif:focus-billing-customer', onFocusCustomer);
       window.removeEventListener('alif:open-last-bill', onLast);
@@ -591,10 +594,15 @@ export default function Billing({ showToast }) {
     return d;
   }
 
-  async function printBill() {
+  /** Print Bill button — direct silent print. Ctrl+P uses silent: false (dialog). */
+  async function printBill(opts = {}) {
+    const silent = opts.silent !== false;
     if (!tab?.savedInvoiceId) { showToast('Save the bill first, then print', 'error'); return; }
     try {
-      const res = await printBillHtml(billPrintCtx(), (html) => api.printHtml(html));
+      const res = await printBillHtml(
+        billPrintCtx(),
+        (html) => api.printHtml(html, { silent })
+      );
       if (res && res.ok === false) showToast(res.error || 'Print failed', 'error');
       else if (res?.silent) showToast('Sent to printer', 'success');
     } catch (err) {
