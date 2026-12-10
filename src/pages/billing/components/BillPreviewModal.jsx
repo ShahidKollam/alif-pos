@@ -179,7 +179,7 @@ export default function BillPreviewModal({
 
   return (
     <div
-      className="fixed inset-0 z-[80] flex items-center justify-center bg-black/40 p-4"
+      className="bill-preview-modal fixed inset-0 z-[80] flex items-center justify-center bg-black/40 p-4"
       onClick={onClose}
     >
       <div
@@ -440,7 +440,7 @@ export default function BillPreviewModal({
           <button
             ref={(element) => { actionRefs.current[0] = element; }}
             type="button"
-            className="btn btn-primary flex-1 min-w-[88px]"
+            className="btn btn-ghost btn-billing-action flex-1 min-w-[88px]"
             onClick={saveAndFocusPrint}
             onKeyDown={(event) => onActionKeyDown(event, 0)}
           >
@@ -450,7 +450,7 @@ export default function BillPreviewModal({
           <button
             ref={(element) => { actionRefs.current[1] = element; }}
             type="button"
-            className="btn btn-ghost flex-1 min-w-[72px]"
+            className="btn btn-ghost btn-billing-action flex-1 min-w-[72px]"
             onClick={onClose}
             onKeyDown={(event) => onActionKeyDown(event, 1)}
           >
@@ -460,7 +460,7 @@ export default function BillPreviewModal({
           <button
             ref={(element) => { actionRefs.current[2] = element; }}
             type="button"
-            className="btn btn-ghost flex-1 min-w-[72px]"
+            className="btn btn-ghost btn-billing-action flex-1 min-w-[72px]"
             onClick={copyBill}
             title="Copy bill text"
             onKeyDown={(event) => onActionKeyDown(event, 2)}
@@ -477,7 +477,7 @@ export default function BillPreviewModal({
           <button
             ref={(element) => { actionRefs.current[3] = element; }}
             type="button"
-            className="btn btn-ghost flex-1 min-w-[72px]"
+            className="btn btn-ghost btn-billing-action flex-1 min-w-[72px]"
             onClick={() => onWhatsApp?.()}
             title="Send on WhatsApp"
             onKeyDown={(event) => onActionKeyDown(event, 3)}
@@ -489,7 +489,7 @@ export default function BillPreviewModal({
           <button
             ref={(element) => { actionRefs.current[4] = element; }}
             type="button"
-            className="btn btn-ghost flex-1 min-w-[72px]"
+            className="btn btn-ghost btn-billing-action flex-1 min-w-[72px]"
             onClick={() => onPrint?.()}
             title="Print now"
             onKeyDown={(event) => onActionKeyDown(event, 4)}

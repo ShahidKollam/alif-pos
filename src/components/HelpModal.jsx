@@ -34,7 +34,7 @@ const billingShortcuts = [
   { key: 'Ctrl+S', desc: 'Save / Update Bill' },
   { key: 'Ctrl+P', desc: 'Print Bill' },
   { key: 'Alt+W', desc: 'WhatsApp Bill' },
-  { key: 'Alt+V', desc: 'Focus first verification tick (Billing)' },
+  { key: 'Alt+T', desc: 'Focus first verification tick (Billing)' },
   { key: 'F9', desc: 'Remove the item whose product, quantity, tick, or rate field is focused' },
   { key: 'F2', desc: 'Start at Discount, then advance through Bill Summary controls to Print Bill' },
 ];

@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { Trash2, Plus, X, UserPlus, RotateCcw } from 'lucide-react';
 import { api } from '../../utils/api';
 import { formatINR, roundMoney } from '../../utils/money';
@@ -39,14 +40,13 @@ export default function Billing({ showToast }) {
   const [suggestions, setSuggestions] = useState([]);
   const [showSug, setShowSug] = useState(false);
   const [highlight, setHighlight] = useState(-1);
-  const [sugUp, setSugUp] = useState(false);
+  const [dropdownPosition, setDropdownPosition] = useState(null);
   const [addCustOpen, setAddCustOpen] = useState(false);
   const [addCustName, setAddCustName] = useState('');
   const [addCustPhone, setAddCustPhone] = useState('');
   const [addCustSaving, setAddCustSaving] = useState(false);
   const [custHighlight, setCustHighlight] = useState(0);
   const [ppMap, setPpMap] = useState({});
-  const [returnOpen, setReturnOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [calcOpen, setCalcOpen] = useState(false);
   const [calcRowKey, setCalcRowKey] = useState(null);
@@ -61,6 +61,7 @@ export default function Billing({ showToast }) {
   const wrRef = useRef(null);
   const customerInputRef = useRef(null);
   const returnProductInputRef = useRef(null);
+  const notesRef = useRef(null);
   const billNoInputRef = useRef(null);
   const focusTargetRef = useRef('customer'); // 'customer' | 'billNo' — set before activating a new tab
   const tableWrapRef = useRef(null);
@@ -70,6 +71,17 @@ export default function Billing({ showToast }) {
 
   useEffect(() => { suggestionsRef.current = suggestions; }, [suggestions]);
   useEffect(() => { highlightRef.current = highlight; }, [highlight]);
+  useEffect(() => {
+    if (!showSug || !activeRowKey) return undefined;
+    const updatePosition = () => placeDropdown(activeRowKey);
+    updatePosition();
+    window.addEventListener('resize', updatePosition);
+    window.addEventListener('scroll', updatePosition, true);
+    return () => {
+      window.removeEventListener('resize', updatePosition);
+      window.removeEventListener('scroll', updatePosition, true);
+    };
+  }, [showSug, activeRowKey]);
   useEffect(() => {
     if (highlight < 0 || !listBoxRef.current) return;
     const el = listBoxRef.current.querySelector(`[data-sug-idx="${highlight}"]`);
@@ -129,11 +141,13 @@ export default function Billing({ showToast }) {
     const onFocusCustomer = () => customerInputRef.current?.focus();
     const onLast = () => openLastSavedBill();
     const onReturn = () => {
-      setReturnOpen((open) => {
-        const next = !open;
+      const id = activeIdRef.current;
+      setTabs((previous) => previous.map((current) => {
+        if (current.id !== id) return current;
+        const next = !current.returnOpen;
         if (next) setTimeout(() => returnProductInputRef.current?.focus(), 0);
-        return next;
-      });
+        return { ...current, returnOpen: next };
+      }));
     };
     const onRemoveCurrentItem = () => {
       const focusedElement = document.activeElement;
@@ -622,44 +636,149 @@ export default function Billing({ showToast }) {
 
   function placeDropdown(rowKey) {
     try {
-      const wrap = tableWrapRef.current; const input = productInputRefs.current[rowKey];
-      if (!wrap || !input) { setSugUp(false); return; }
-      const wr = wrap.getBoundingClientRect(); const ir = input.getBoundingClientRect();
-      setSugUp((wr.bottom - ir.bottom) < 180);
-    } catch { setSugUp(false); }
+      const input = productInputRefs.current[rowKey];
+      if (!input) { setDropdownPosition(null); return; }
+      const rect = input.getBoundingClientRect();
+      const gutter = 8;
+      const viewportWidth = window.innerWidth;
+      const viewportHeight = window.innerHeight;
+      const width = Math.min(rect.width, viewportWidth - gutter * 2);
+      const left = Math.min(Math.max(gutter, rect.left), viewportWidth - width - gutter);
+      const spaceBelow = viewportHeight - rect.bottom - gutter;
+      const spaceAbove = rect.top - gutter;
+      const opensUp = spaceBelow < 180 && spaceAbove > spaceBelow;
+      setDropdownPosition({
+        left,
+        width,
+        maxHeight: Math.max(96, Math.min(192, opensUp ? spaceAbove : spaceBelow)),
+        ...(opensUp
+          ? { bottom: viewportHeight - rect.top + 4 }
+          : { top: rect.bottom + 4 }),
+      });
+    } catch { setDropdownPosition(null); }
   }
 
-  function onProductKey(e, row) {
+  function focusFirstProduct() {
+    const items = tab.items || [];
+    const first = items.find((i) => !i.productId) || items[0];
+    if (first) productInputRefs.current[first.rowKey]?.focus();
+  }
+
+  function focusCell(kind, idx) {
+    const items = tab.items || [];
+    if (idx < 0 || idx >= items.length) return;
+    const row = items[idx];
+    const key = row.rowKey;
+    if (kind === 'product') productInputRefs.current[key]?.focus();
+    else if (kind === 'qty') {
+      qtyInputRefs.current[key]?.focus();
+      qtyInputRefs.current[key]?.select?.();
+    } else if (kind === 'verify') verifyRefs.current[key]?.focus();
+    else if (kind === 'rate') {
+      rateInputRefs.current[key]?.focus();
+      rateInputRefs.current[key]?.select?.();
+    }
+  }
+
+  function focusReturnSection() {
+    if (!tab.returnOpen) updateTab(tab.id, { returnOpen: true });
+    setTimeout(() => returnProductInputRef.current?.focus(), 0);
+  }
+
+  function focusNotes() {
+    requestAnimationFrame(() => notesRef.current?.focus());
+  }
+
+  /** Block number-input spinner; arrows navigate only. */
+  function blockNumberSpin(e) {
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      return true;
+    }
+    return false;
+  }
+
+  function onProductKey(e, row, idx) {
     const list = suggestionsRef.current || [];
     const selectable = () => list.map((p, i) => ({ p, i })).filter(({ p }) => !filledIds.has(p.id));
+    if (showSug && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        const opts = selectable();
+        if (!opts.length) return;
+        setShowSug(true);
+        setHighlight((h) => (opts.find(({ i }) => i > h) || opts[0]).i);
+      } else {
+        e.preventDefault();
+        const opts = selectable();
+        if (!opts.length) return;
+        setShowSug(true);
+        setHighlight((h) => ([...opts].reverse().find(({ i }) => i < h) || opts[opts.length - 1]).i);
+      }
+      return;
+    }
     if (e.key === 'ArrowDown') {
-      e.preventDefault(); const opts = selectable(); if (!opts.length) return; setShowSug(true);
-      setHighlight((h) => (opts.find(({ i }) => i > h) || opts[0]).i);
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault(); const opts = selectable(); if (!opts.length) return; setShowSug(true);
-      setHighlight((h) => ([...opts].reverse().find(({ i }) => i < h) || opts[opts.length - 1]).i);
-    } else if (e.key === 'Enter') {
       e.preventDefault();
+      if (idx >= (tab.items || []).length - 1) focusReturnSection();
+      else focusCell('product', idx + 1);
+      return;
+    }
+    if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (idx <= 0) {
+        customerInputRef.current?.focus();
+        return;
+      }
+      focusCell('product', idx - 1);
+      return;
+    }
+    if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      if (row.productId) focusCell('qty', idx);
+      return;
+    }
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (row.productId && !showSug) {
+        qtyInputRefs.current[row.rowKey]?.focus();
+        qtyInputRefs.current[row.rowKey]?.select?.();
+        return;
+      }
       const hi = highlightRef.current;
       let product = (hi >= 0 && list[hi]) || null;
       if (product && filledIds.has(product.id)) product = selectable()[0]?.p || null;
       if (!product) product = selectable()[0]?.p || list[0];
       if (product && !filledIds.has(product.id)) applyProductToRow(row.rowKey, product);
       else if (product) showToast('Item already on this bill', 'error');
-    } else if (e.key === 'Escape') { setShowSug(false); setHighlight(-1); }
-    else if (e.key === 'Tab' && !e.shiftKey && row.productId) { e.preventDefault(); qtyInputRefs.current[row.rowKey]?.focus(); }
+    } else if (e.key === 'Escape') {
+      setShowSug(false);
+      setHighlight(-1);
+    } else if (e.key === 'Tab' && !e.shiftKey && row.productId) {
+      e.preventDefault();
+      qtyInputRefs.current[row.rowKey]?.focus();
+    }
   }
 
-  function focusRowProduct(idx) {
-    const items = tab.items; if (idx < 0 || idx >= items.length) return;
-    productInputRefs.current[items[idx].rowKey]?.focus();
-  }
-  function onRowNavKey(e, idx) {
-    if (showSug && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) return;
-    if (e.key === 'ArrowDown') { e.preventDefault(); focusRowProduct(Math.min(idx + 1, tab.items.length - 1)); }
-    else if (e.key === 'ArrowUp') { e.preventDefault(); focusRowProduct(Math.max(idx - 1, 0)); }
-  }
   function onQtyKey(e, row, idx) {
+    if (blockNumberSpin(e)) {
+      if (e.key === 'ArrowDown') {
+        const next = (tab.items || []).findIndex((item, itemIndex) => itemIndex > idx && item.productId);
+        if (next >= 0) focusCell('qty', next);
+        else focusReturnSection();
+      }
+      else if (e.key === 'ArrowUp') focusCell('qty', Math.max(idx - 1, 0));
+      return;
+    }
+    if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      focusCell('product', idx);
+      return;
+    }
+    if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      if (row.productId) focusCell('verify', idx);
+      return;
+    }
     if (e.key === 'Tab' && !e.shiftKey && row.productId) {
       e.preventDefault();
       rateInputRefs.current[row.rowKey]?.focus();
@@ -668,13 +787,14 @@ export default function Billing({ showToast }) {
     }
     if (e.key === 'Enter') {
       e.preventDefault();
-      const items = tab.items; let next = items[idx + 1];
-      if (!next) { const withEmpty = [...items, emptyRow()]; setItems(withEmpty); next = withEmpty[withEmpty.length - 1]; }
-      requestAnimationFrame(() => { productInputRefs.current[next.rowKey]?.focus(); });
+      rateInputRefs.current[row.rowKey]?.focus();
+      rateInputRefs.current[row.rowKey]?.select?.();
     }
   }
+
   function advanceFromRateRow(idx) {
-    const items = tab.items; let next = items[idx + 1];
+    const items = tab.items;
+    let next = items[idx + 1];
     if (!next) {
       const withEmpty = [...items, emptyRow()];
       setItems(withEmpty);
@@ -715,8 +835,25 @@ export default function Billing({ showToast }) {
   }
 
   function onRateKey(e, row, idx) {
-    // Personal price add/update is managed on Customers (not on billing).
-    // Yellow PP rate still applies from map; Enter/Tab only advances the row.
+    if (blockNumberSpin(e)) {
+      if (e.key === 'ArrowDown') {
+        const next = (tab.items || []).findIndex((item, itemIndex) => itemIndex > idx && item.productId);
+        if (next >= 0) focusCell('rate', next);
+        else focusReturnSection();
+      }
+      else if (e.key === 'ArrowUp') focusCell('rate', Math.max(idx - 1, 0));
+      return;
+    }
+    if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      focusCell('verify', idx);
+      return;
+    }
+    if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      advanceFromRateRow(idx);
+      return;
+    }
     if (e.key === 'F10') {
       e.preventDefault();
       openRateCalculator(row);
@@ -728,10 +865,39 @@ export default function Billing({ showToast }) {
     }
   }
 
-    function onVerifyKey(e, row, idx) {
-    if (e.key === 'ArrowDown') { e.preventDefault(); for (let i = idx + 1; i < tab.items.length; i++) if (tab.items[i].productId) { verifyRefs.current[tab.items[i].rowKey]?.focus(); return; } }
-    else if (e.key === 'ArrowUp') { e.preventDefault(); for (let i = idx - 1; i >= 0; i--) if (tab.items[i].productId) { verifyRefs.current[tab.items[i].rowKey]?.focus(); return; } }
-    else if (e.key === ' ' || e.key === 'Enter') {
+  function onVerifyKey(e, row, idx) {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      for (let i = idx + 1; i < tab.items.length; i++) {
+        if (tab.items[i].productId) {
+          verifyRefs.current[tab.items[i].rowKey]?.focus();
+          return;
+        }
+      }
+      focusReturnSection();
+      return;
+    }
+    if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      for (let i = idx - 1; i >= 0; i--) {
+        if (tab.items[i].productId) {
+          verifyRefs.current[tab.items[i].rowKey]?.focus();
+          return;
+        }
+      }
+      return;
+    }
+    if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      focusCell('qty', idx);
+      return;
+    }
+    if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      focusCell('rate', idx);
+      return;
+    }
+    if (e.key === ' ' || e.key === 'Enter') {
       e.preventDefault();
       if (!row.productId) return;
       updateRow(row.rowKey, { verified: !row.verified });
@@ -745,11 +911,24 @@ export default function Billing({ showToast }) {
       }
     }
   }
+
   function onWrKey(e) {
     const k = e.key.toLowerCase();
     if (k === 'w') { e.preventDefault(); updateTab(tab.id, { billMode: 'wholesale' }); }
     else if (k === 'r') { e.preventDefault(); updateTab(tab.id, { billMode: 'retail' }); }
+    else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      customerInputRef.current?.focus();
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      billNoInputRef.current?.focus();
+      billNoInputRef.current?.select?.();
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      focusFirstProduct();
+    }
   }
+
 
   if (!tab) return null;
 
@@ -781,11 +960,27 @@ export default function Billing({ showToast }) {
               <div className="relative">
                 <input ref={customerInputRef} data-billing-customer-search type="text" className="field bg-white pr-9" placeholder="Search name or phone…"
                   value={tab.customerQuery != null ? tab.customerQuery : tab.customerName || ''}
-                  onChange={(e) => { updateTab(tab.id, { customerQuery: e.target.value, customerId: null, customerName: '', customerPhone: '', customerOutstanding: 0, customerAdvance: 0 }); setShowCust(true); setCustHighlight(0); }}
-                  onFocus={() => { setShowCust(true); setCustHighlight(0); }} onBlur={() => setTimeout(() => setShowCust(false), 180)}
+                  onChange={(e) => { const query = e.target.value; updateTab(tab.id, { customerQuery: query, customerId: null, customerName: '', customerPhone: '', customerOutstanding: 0, customerAdvance: 0 }); setShowCust(query.trim().length > 0); setCustHighlight(0); }}
+                  onFocus={(e) => e.target.select()} onBlur={() => setTimeout(() => setShowCust(false), 180)}
                   onKeyDown={(e) => {
                     if (e.key === 'Tab' && !e.shiftKey) { setShowCust(false); setTimeout(() => wrRef.current?.focus(), 0); return; }
-                    if (!showCust && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { setShowCust(true); e.preventDefault(); return; }
+                    if (!showCust && e.key === 'ArrowRight') {
+                      e.preventDefault();
+                      setShowCust(false);
+                      wrRef.current?.focus();
+                      return;
+                    }
+                    if (!showCust && e.key === 'ArrowDown') {
+                      e.preventDefault();
+                      setShowCust(false);
+                      focusFirstProduct();
+                      return;
+                    }
+                    if (!showCust && e.key === 'ArrowUp') {
+                      if (!tab.customerId && custQ) setShowCust(true);
+                      e.preventDefault();
+                      return;
+                    }
                     if (!showCust) return;
                     const max = Math.max(0, custOptions.length - 1);
                     if (e.key === 'ArrowDown') { e.preventDefault(); setCustHighlight((h) => Math.min(h + 1, max)); }
@@ -798,6 +993,7 @@ export default function Billing({ showToast }) {
                       else if (opt.kind === 'customer') { selectCustomer(opt.c); setShowCust(false); }
                       else if (opt.kind === 'add') { openAddCustomer(tab.customerQuery); }
                     } else if (e.key === 'Escape') setShowCust(false);
+                    else if (e.key === 'ArrowRight') { e.preventDefault(); setShowCust(false); wrRef.current?.focus(); }
                   }} />
                 <button type="button" title="Add customer" className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-500 hover:text-blue-600 hover:bg-blue-50" onMouseDown={(e) => { e.preventDefault(); openAddCustomer(); }}><UserPlus size={16} /></button>
                 {showCust && (
@@ -831,8 +1027,25 @@ export default function Billing({ showToast }) {
             <div className="col-span-4 md:col-span-3"><label className="block text-[11px] font-bold text-black mb-0.5">Bill date</label><input className="field bg-white" value={invoiceDate} readOnly /></div>
             <div className="col-span-4 md:col-span-3"><label className="block text-[11px] font-bold text-black mb-0.5">Bill no.</label>
               <input ref={billNoInputRef} className="field bg-white font-mono font-semibold text-slate-700" value={tab.invoiceNo || ''} placeholder="Empty until save · or search saved bill" title="Type an existing bill number and press Enter to open it · F4 new tab here"
+                onFocus={(e) => e.target.select()}
                 onChange={(e) => updateTab(tab.id, { invoiceNo: e.target.value })}
-                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); const q = (tab.invoiceNo || '').trim(); if (q) searchBillByNumber(q); } }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    const q = (tab.invoiceNo || '').trim();
+                    if (q) searchBillByNumber(q);
+                    return;
+                  }
+                  if (e.key === 'ArrowLeft') {
+                    e.preventDefault();
+                    wrRef.current?.focus();
+                    return;
+                  }
+                  if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    focusFirstProduct();
+                  }
+                }}
                 onBlur={() => { /* bill no assigned on save only */ }} />
             </div>
           </div>
@@ -856,38 +1069,39 @@ export default function Billing({ showToast }) {
                   const serial = idx + 1;
                   return (
                     <tr key={row.rowKey}>
-                      <td className="text-center text-slate-500 font-medium">{serial}</td>
+                      <td className="text-center text-black font-bold">{serial}</td>
                       <td className="relative">
                         <input ref={(el) => { if (el) productInputRefs.current[row.rowKey] = el; }}
                           className="w-full bg-transparent border-0 outline-none font-bold text-black text-[13.5px] py-0.5 px-0" placeholder="Type product name…"
                           value={activeRowKey === row.rowKey && showSug ? rowQuery : row.productName || ''}
                           onChange={(e) => { const v = e.target.value; setActiveRowKey(row.rowKey); setRowQuery(v); setShowSug(v.trim().length > 0); placeDropdown(row.rowKey); if (v.trim().length > 0) window.dispatchEvent(new CustomEvent('alif:collapse-sidebar')); if (row.productId) updateRow(row.rowKey, { productId: null, productName: v, unit: null, stock: null }); else updateRow(row.rowKey, { productName: v }); }}
-                          onFocus={() => { setActiveRowKey(row.rowKey); setRowQuery(row.productName || ''); setShowSug(false); setSuggestions([]); }}
+                          onFocus={(e) => { e.target.select(); setActiveRowKey(row.rowKey); setRowQuery(row.productName || ''); setShowSug(false); setSuggestions([]); }}
                           onBlur={() => setTimeout(() => setShowSug(false), 160)}
-                          onKeyDown={(e) => { onProductKey(e, row); if (!showSug) onRowNavKey(e, idx); }} />
-                        {isActive && (
-                          <div ref={listBoxRef} role="listbox" className={`absolute left-0 right-0 z-30 bg-white border border-slate-200 rounded-lg shadow-xl max-h-48 overflow-y-auto ${sugUp ? 'bottom-full mb-0.5' : 'top-full mt-0.5'}`}>
+                          onKeyDown={(e) => onProductKey(e, row, idx)} />
+                        {isActive && dropdownPosition && createPortal(
+                          <div ref={listBoxRef} role="listbox" className="fixed z-[9999] overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-xl" style={dropdownPosition}>
                             {suggestions.length === 0 ? <div className="px-3 py-2 text-xs text-slate-500">No match</div> : suggestions.map((p, si) => {
                               const onBill = filledIds.has(p.id);
                               return (
                                 <button key={p.id} type="button" data-sug-idx={si} disabled={onBill}
-                                  className={`w-full text-left px-3 py-1.5 text-sm border-b border-slate-50 last:border-0 flex items-center gap-2 ${onBill ? 'opacity-50 cursor-not-allowed bg-slate-50' : si === highlight ? 'bg-blue-100' : 'hover:bg-blue-50'}`}
+                                  className={`w-full text-left px-3 py-2 text-[14px] border-b border-slate-100 last:border-0 flex items-center gap-2 ${onBill ? 'opacity-50 cursor-not-allowed bg-slate-50' : si === highlight ? 'bg-blue-100' : 'hover:bg-blue-50'}`}
                                   onMouseDown={(e) => { e.preventDefault(); if (!onBill) applyProductToRow(row.rowKey, p); else showToast('Item already on this bill', 'error'); }}
                                   onMouseEnter={() => setHighlight(si)}>
                                   <span className="font-bold text-black flex-1 min-w-0 truncate">{p.name}</span>
                                   {onBill && <span className="text-[10px] font-semibold text-amber-700 shrink-0">On bill</span>}
-                                  <span className="text-[11px] text-slate-500 shrink-0 tabular-nums">Stk {p.currentStock}</span>
-                                  <span className="text-[11px] text-slate-600 shrink-0 tabular-nums w-[72px] text-right">W {formatINR(p.wholesalePrice)}</span>
-                                  <span className="text-[11px] text-slate-600 shrink-0 tabular-nums w-[72px] text-right">R {formatINR(p.retailPrice)}</span>
+                                  <span className="text-[12px] text-black font-bold shrink-0 tabular-nums">Stk {p.currentStock}</span>
+                                  <span className="text-[12px] text-black font-bold shrink-0 tabular-nums w-[76px] text-right">W {formatINR(p.wholesalePrice)}</span>
+                                  <span className="text-[12px] text-black font-bold shrink-0 tabular-nums w-[76px] text-right">R {formatINR(p.retailPrice)}</span>
                                 </button>
                               );
                             })}
                           </div>
-                        )}
+                        , document.body)}
                       </td>
-                      <td className="text-center text-xs text-slate-600">{row.productId ? (unitLabels[row.unit] || row.unit || '—') : '—'}</td>
+                      <td className="text-center text-[13px] text-black font-bold">{row.productId ? (unitLabels[row.unit] || row.unit || '—') : '—'}</td>
                       <td className="text-center">
                         <input ref={(el) => { if (el) qtyInputRefs.current[row.rowKey] = el; }} type="number" min="0" step="1" disabled={!row.productId} value={row.quantity}
+                          onFocus={(e) => e.target.select()}
                           onChange={(e) => updateRow(row.rowKey, { quantity: e.target.value })} onKeyDown={(e) => onQtyKey(e, row, idx)}
                           className="w-14 text-center bg-transparent border-0 outline-none font-semibold text-black py-0.5 mx-auto" />
                       </td>
@@ -904,6 +1118,7 @@ export default function Billing({ showToast }) {
                                 min="0"
                                 step="0.01"
                                 value={row.rateOverride !== '' && row.rateOverride != null ? row.rateOverride : rateOf(row)}
+                                onFocus={(e) => e.target.select()}
                                 onChange={(e) => updateRow(row.rowKey, {
                                   rateOverride: e.target.value,
                                   hasPersonalPrice: row.hasPersonalPrice
@@ -916,7 +1131,7 @@ export default function Billing({ showToast }) {
                               />
                             </div>
                             {row.hasPersonalPrice ? (
-                              <span className="text-[10px] text-slate-400 tabular-nums leading-none" title="List rate (W/R)">
+                              <span className="text-[11px] text-black font-bold tabular-nums leading-none" title="List rate (W/R)">
                                 {formatINR(tab.billMode === 'retail' ? row.retailPrice : row.wholesalePrice)}
                               </span>
                             ) : null}
@@ -932,11 +1147,11 @@ export default function Billing({ showToast }) {
             </table>
           </div>
 
-          <button type="button" onClick={() => { setReturnOpen((open) => !open); setTimeout(() => returnProductInputRef.current?.focus(), 0); }} className={`shrink-0 mb-2 w-full rounded-lg border px-3 py-2 text-left text-xs font-bold transition ${returnOpen ? 'border-rose-400 bg-rose-50 text-rose-800' : 'border-slate-300 bg-white text-slate-700 hover:border-rose-300 hover:bg-rose-50'}`} title="Add return items (Alt+R)"><RotateCcw size={14} className="mr-2 inline" /> Return Items <span className="font-normal text-rose-700">— returned stock is added back on save</span><span className="float-right">{returnOpen ? '▲' : '▼'}</span></button>
-          {returnOpen && <InlineReturnTable items={tab.returnItems || [{ ...emptyRow(), quantity: 0 }]} billMode={tab.billMode} onPick={pickReturnProduct} onChange={updateReturnRow} onRemove={removeReturnRow} search={(q) => api.products.search(q)} inputRef={returnProductInputRef} />}
+          <button type="button" onClick={() => { const next = !tab.returnOpen; updateTab(tab.id, { returnOpen: next }); if (next) setTimeout(() => returnProductInputRef.current?.focus(), 0); }} className={`shrink-0 mb-2 w-full rounded-lg border px-3 py-2 text-left text-xs font-bold transition ${tab.returnOpen ? 'border-rose-400 bg-rose-50 text-rose-800' : 'border-slate-300 bg-white text-slate-700 hover:border-rose-300 hover:bg-rose-50'}`} title="Add return items (Alt+R)"><RotateCcw size={14} className="mr-2 inline" /> Return Items <span className="font-normal text-rose-700">— returned stock is added back on save</span><span className="float-right">{tab.returnOpen ? '▲' : '▼'}</span></button>
+          {tab.returnOpen && <InlineReturnTable items={tab.returnItems || [{ ...emptyRow(), quantity: 0 }]} billMode={tab.billMode} onPick={pickReturnProduct} onChange={updateReturnRow} onRemove={removeReturnRow} search={(q) => api.products.search(q)} inputRef={returnProductInputRef} onArrowDownPastLast={focusNotes} />}
           <div className="shrink-0 mb-1">
             <label className="block text-[11px] font-bold text-black mb-0.5">Notes</label>
-            <textarea className="field bg-white min-h-[48px] resize-y" placeholder="Thank you for your business!" value={tab.notes || ''} onChange={(e) => updateTab(tab.id, { notes: e.target.value })} />
+            <textarea ref={notesRef} className="field bg-white min-h-[48px] resize-y" placeholder="Thank you for your business!" value={tab.notes || ''} onFocus={(e) => e.target.select()} onChange={(e) => updateTab(tab.id, { notes: e.target.value })} />
           </div>
           <p className="text-[10px] text-black/45 shrink-0 pb-1">Bill no. Enter to load · F4 bill no. / new tab when items exist · Ctrl+T / F8 new → customer · Ctrl+W close · Alt+1 last bill · F1 help</p>
         </div>

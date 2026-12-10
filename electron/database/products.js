@@ -65,7 +65,39 @@ export function getProduct(id) {
 export function searchProducts(query) {
   const q = (query || '').trim();
   if (!q) return listProducts({ activeOnly: true });
-  return listProducts({ search: q, activeOnly: true });
+
+  const normalized = q.toLowerCase();
+  const contains = `%${normalized}%`;
+  const startsWith = `${normalized}%`;
+
+  // Rank the most useful matches first: an exact item name, then names that
+  // begin with the typed text, followed by other name and product-code matches.
+  // This keeps numeric item names searchable without letting them push a
+  // matching name such as "Brush" below unrelated number-prefixed items.
+  return getDb().prepare(`
+    SELECT * FROM products
+    WHERE is_active = 1
+      AND (
+        LOWER(name) LIKE ?
+        OR LOWER(IFNULL(product_code, '')) LIKE ?
+      )
+    ORDER BY
+      CASE
+        WHEN LOWER(name) = ? THEN 0
+        WHEN LOWER(name) LIKE ? THEN 1
+        WHEN LOWER(name) LIKE ? THEN 2
+        WHEN LOWER(IFNULL(product_code, '')) LIKE ? THEN 3
+        ELSE 4
+      END,
+      name COLLATE NOCASE ASC
+  `).all(
+    contains,
+    contains,
+    normalized,
+    startsWith,
+    contains,
+    startsWith,
+  ).map(mapProduct);
 }
 
 export function getCategories() {

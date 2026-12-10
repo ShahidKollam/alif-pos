@@ -31,11 +31,11 @@ export default function AddCustomerModal({
         <div className="px-5 py-4 space-y-3">
           <div>
             <label className="text-xs font-semibold text-slate-600">Name *</label>
-            <input className="field mt-1" value={addCustName} onChange={(e) => onChangeName(e.target.value)} autoFocus onKeyDown={(e) => { if (e.key === 'Enter') document.getElementById('add-cust-phone')?.focus(); }} />
+            <input className="field mt-1" value={addCustName} onChange={(e) => onChangeName(e.target.value)} autoFocus onFocus={(e) => e.target.select()} onKeyDown={(e) => { if (e.key === 'Enter') document.getElementById('add-cust-phone')?.focus(); }} />
           </div>
           <div>
             <label className="text-xs font-semibold text-slate-600">Mobile</label>
-            <input id="add-cust-phone" className="field mt-1" value={addCustPhone} onChange={(e) => onChangePhone(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') onSave(); }} placeholder="Optional" />
+            <input id="add-cust-phone" className="field mt-1" value={addCustPhone} onChange={(e) => onChangePhone(e.target.value)} onFocus={(e) => e.target.select()} onKeyDown={(e) => { if (e.key === 'Enter') onSave(); }} placeholder="Optional" />
           </div>
         </div>
         <div className="px-5 py-3 bg-slate-50 border-t border-slate-100 flex justify-end gap-2">
