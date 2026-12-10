@@ -1,4 +1,7 @@
 import { ipcMain, shell, BrowserWindow } from 'electron';
+import fs from 'fs';
+import path from 'path';
+import os from 'os';
 
 /**
  * Prefer the native WhatsApp Desktop app over the browser.
@@ -39,16 +42,33 @@ function toWhatsAppAppUrl(url) {
   return null;
 }
 
+/** CSS px → microns (96 CSS px per inch; 1 inch = 25400 microns). */
+function pxToMicrons(px) {
+  const n = Number(px) || 0;
+  return Math.max(1, Math.round((n * 25400) / 96));
+}
+
 /**
- * Silent print HTML to the Windows default printer (same one Busy uses if it is default).
- * No print dialog — matches Busy-style direct print on button press.
+ * Print HTML to the Windows printer.
+ *
+ * silent: true  → direct print (default printer, no dialog) — Print Bill button
+ * silent: false → native print dialog — Ctrl+P (inspect printer / paper size)
+ *
+ * Thermal (XP-80C) fix: measure content height and pass pageSize in microns
+ * so silent jobs are not clipped to the driver's fixed 80×297 mm page.
+ * Same HTML, CSS, margins, pageSize and dpi for both modes; only silent differs.
  */
-function printHtmlSilent(html) {
+function printHtml(html, options = {}) {
+  const silent = options.silent !== false;
+
   return new Promise((resolve) => {
+    let tempFile = null;
+    let settled = false;
+
     const win = new BrowserWindow({
       show: false,
-      width: 400,
-      height: 600,
+      width: 320,
+      height: 900,
       webPreferences: {
         sandbox: true,
         contextIsolation: true,
@@ -56,56 +76,121 @@ function printHtmlSilent(html) {
       },
     });
 
-    const cleanup = () => {
+    const finish = (result) => {
+      if (settled) return;
+      settled = true;
       try {
         if (!win.isDestroyed()) win.close();
       } catch (_) {}
+      if (tempFile) {
+        try {
+          fs.unlinkSync(tempFile);
+        } catch (_) {}
+        tempFile = null;
+      }
+      resolve(result);
     };
 
     const failTimer = setTimeout(() => {
-      cleanup();
-      resolve({ ok: false, error: 'Print timed out' });
-    }, 30000);
+      finish({ ok: false, error: 'Print timed out' });
+    }, 60000);
 
     win.webContents.on('did-finish-load', () => {
-      // Slight delay so layout/fonts settle before sending to printer
-      setTimeout(() => {
+      setTimeout(async () => {
         try {
+          if (win.isDestroyed()) {
+            clearTimeout(failTimer);
+            finish({ ok: false, error: 'Print window closed' });
+            return;
+          }
+
+          let contentHeightPx = 600;
+          try {
+            const measured = await win.webContents.executeJavaScript(`
+              (function () {
+                var body = document.body;
+                var htmlEl = document.documentElement;
+                if (!body) return 600;
+                var h = Math.max(
+                  body.scrollHeight || 0,
+                  body.offsetHeight || 0,
+                  htmlEl ? (htmlEl.scrollHeight || 0) : 0,
+                  htmlEl ? (htmlEl.offsetHeight || 0) : 0
+                );
+                return Math.ceil(h) || 600;
+              })();
+            `);
+            if (typeof measured === 'number' && measured > 0) {
+              contentHeightPx = measured;
+            }
+          } catch (_) {
+            // keep fallback height
+          }
+
+          const pageWidthMicrons = 80000; // 80 mm
+          const padPx = 24;
+          const pageHeightMicrons = Math.max(
+            pxToMicrons(contentHeightPx + padPx),
+            40000
+          );
+
           win.webContents.print(
             {
-              silent: true,
+              silent,
               printBackground: false,
+              color: false,
               margins: { marginType: 'none' },
-              // empty deviceName = Windows default printer (Busy's printer if set as default)
+              pageSize: {
+                width: pageWidthMicrons,
+                height: pageHeightMicrons,
+              },
+              dpi: { horizontal: 203, vertical: 203 },
             },
             (success, failureReason) => {
               clearTimeout(failTimer);
-              cleanup();
-              if (success) resolve({ ok: true });
-              else resolve({ ok: false, error: failureReason || 'Print failed' });
+              if (success) finish({ ok: true, silent });
+              else finish({ ok: false, error: failureReason || 'Print failed', silent });
             }
           );
         } catch (err) {
           clearTimeout(failTimer);
-          cleanup();
-          resolve({ ok: false, error: err?.message || 'Print failed' });
+          finish({ ok: false, error: err?.message || 'Print failed', silent });
         }
-      }, 200);
+      }, 450);
     });
 
     win.webContents.on('did-fail-load', () => {
       clearTimeout(failTimer);
-      cleanup();
-      resolve({ ok: false, error: 'Could not load bill for printing' });
+      finish({ ok: false, error: 'Could not load bill for printing', silent });
     });
 
-    const dataUrl =
-      'data:text/html;charset=utf-8,' + encodeURIComponent(String(html || ''));
-    win.loadURL(dataUrl).catch((err) => {
-      clearTimeout(failTimer);
-      cleanup();
-      resolve({ ok: false, error: err?.message || 'Could not load bill for printing' });
-    });
+    try {
+      const dir = path.join(os.tmpdir(), 'alif-pos-print');
+      fs.mkdirSync(dir, { recursive: true });
+      tempFile = path.join(dir, `bill-${Date.now()}-${process.pid}.html`);
+      fs.writeFileSync(tempFile, String(html || ''), 'utf8');
+      const fileUrl = 'file:///' + tempFile.replace(/\\/g, '/');
+      win.loadURL(fileUrl).catch((err) => {
+        clearTimeout(failTimer);
+        finish({
+          ok: false,
+          error: err?.message || 'Could not load bill for printing',
+          silent,
+        });
+      });
+    } catch (err) {
+      tempFile = null;
+      const dataUrl =
+        'data:text/html;charset=utf-8,' + encodeURIComponent(String(html || ''));
+      win.loadURL(dataUrl).catch((loadErr) => {
+        clearTimeout(failTimer);
+        finish({
+          ok: false,
+          error: loadErr?.message || err?.message || 'Could not load bill for printing',
+          silent,
+        });
+      });
+    }
   });
 }
 
@@ -122,7 +207,6 @@ export function registerShellIpc() {
       } catch {
         // App not installed / protocol not registered — fall back to browser URL
       }
-      // If caller already passed whatsapp:// and it failed, try wa.me browser link
       if (/^whatsapp:/i.test(raw)) {
         const phoneMatch = raw.match(/phone=(\d+)/i);
         const textMatch = raw.match(/text=([^&]*)/i);
@@ -140,8 +224,9 @@ export function registerShellIpc() {
     return true;
   });
 
-  ipcMain.handle('shell:printHtml', async (_e, html) => {
+  // options: { silent?: boolean } — default true (Print Bill); false = dialog (Ctrl+P)
+  ipcMain.handle('shell:printHtml', async (_e, html, options) => {
     if (!html) return { ok: false, error: 'Nothing to print' };
-    return printHtmlSilent(html);
+    return printHtml(html, options || {});
   });
 }
