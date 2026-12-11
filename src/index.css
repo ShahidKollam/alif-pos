@@ -344,6 +344,10 @@ input[type=number] { -moz-appearance: textfield; }
   color: #000 !important;
   font-weight: 700;
 }
+.billing-summary-panel .totals-card .t-row input:focus {
+  color: #fff !important;
+  caret-color: #fff;
+}
 .billing-summary-panel .totals-card .t-grand .t-value {
   color: #000;
   font-weight: 800;

@@ -45,7 +45,7 @@ Reference for cashiers and for the in-app Help window (**F1**).
 | **Enter** on product | Pick highlighted product (skips items already on the bill) |
 | **Enter** on qty | Move to product name on the next row |
 | **↑ / ↓** on summary actions | Move between Save, Preview, WhatsApp, and Print |
-| **Alt+V** | Focus the first item’s verification tick; use **↑ / ↓** to move between ticks |
+| **Alt+T** | Focus the first item’s verification tick; use **↑ / ↓** to move between ticks |
 | **F2** | Start at Discount, then move through each Bill Summary control up to **Print Bill** |
 | **F9** | Remove the item whose product, quantity, verification tick, or rate input has the cursor |
 | **Delete** / row trash | Remove a line |

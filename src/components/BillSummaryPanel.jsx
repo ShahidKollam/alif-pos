@@ -18,6 +18,7 @@ export default function BillSummaryPanel({
   tab,
   subtotal,
   discountVal,
+  roundOff,
   billAmount,
   oldBalance,
   totalAmount,
@@ -216,12 +217,18 @@ export default function BillSummaryPanel({
               <span className="t-value text-slate-600">− {formatINR(discountVal)}</span>
             </div>
           ) : null}
+          {Math.abs(Number(roundOff) || 0) > 0.0001 ? (
+            <div className="t-row">
+              <span className="t-label">Round Off</span>
+              <span className="t-value">{roundOff >= 0 ? '+' : '−'} {formatINR(Math.abs(roundOff))}</span>
+            </div>
+          ) : null}
+          {returnAmount > 0 && <div className="t-row bg-rose-50"><span className="t-label text-rose-800">Return Amount</span><span className="t-value text-rose-800">− {formatINR(returnAmount)}</span></div>}
           <div className="t-row"><span className="t-label">Bill Amount</span><span className="t-value">{formatINR(billAmount)}</span></div>
           <div className="t-row">
             <span className="t-label">Old Balance</span>
             <span className="t-value">{tab.customerId ? formatINR(oldBalance) : '—'}</span>
           </div>
-          {returnAmount > 0 && <div className="t-row bg-rose-50"><span className="t-label text-rose-800">Return Amount</span><span className="t-value text-rose-800">− {formatINR(returnAmount)}</span></div>}
           <div className="t-row t-grand">
             <span className="t-label">Total Amount</span>
             <span className="t-value">{formatINR(totalAmount)}</span>

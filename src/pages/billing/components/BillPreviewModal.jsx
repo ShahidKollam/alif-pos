@@ -9,7 +9,7 @@ import {
 
 import {
   buildReceiptHtml,
-  buildWhatsAppText,
+  buildThermalReceiptText,
 } from '../utils/billPrintTemplate';
 
 export default function BillPreviewModal({
@@ -40,7 +40,6 @@ export default function BillPreviewModal({
 
   if (!open || !ctx) return null;
 
-  const text = buildWhatsAppText(ctx);
   const receipt = buildReceiptHtml(ctx);
 
   function fitReceiptHeight(event) {
@@ -54,6 +53,10 @@ export default function BillPreviewModal({
   }
 
   async function copyBill() {
+    const text = buildThermalReceiptText(ctx);
+
+    if (!text) return;
+
     try {
       await navigator.clipboard.writeText(text);
 
@@ -161,7 +164,7 @@ export default function BillPreviewModal({
             type="button"
             className="btn btn-ghost btn-billing-action flex-1 min-w-[72px]"
             onClick={copyBill}
-            title="Copy bill text"
+            title="Copy printed receipt text"
             onKeyDown={(event) => onActionKeyDown(event, 2)}
           >
             {copied ? (

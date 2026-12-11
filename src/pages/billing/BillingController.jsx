@@ -188,7 +188,7 @@ export default function Billing({ showToast }) {
         e.preventDefault();
         closeTab(activeIdRef.current);
       }
-      if (e.altKey && e.key.toLowerCase() === 'v') {
+      if (e.altKey && e.key.toLowerCase() === 't') {
         e.preventDefault();
         const first = tab?.items?.find((item) => item.productId);
         first && verifyRefs.current[first.rowKey]?.focus();
@@ -480,6 +480,7 @@ export default function Billing({ showToast }) {
     subtotal,
     discountType,
     discountVal,
+    roundOff,
     billAmount,
     oldBalance,
     totalAmount,
@@ -568,6 +569,7 @@ export default function Billing({ showToast }) {
       subtotal,
       discountType,
       discountVal,
+      roundOff,
       billAmount,
       oldBalance,
       totalAmount,
@@ -1181,6 +1183,7 @@ export default function Billing({ showToast }) {
             tab={tab}
             subtotal={subtotal}
             discountVal={discountVal}
+            roundOff={roundOff}
             billAmount={billAmount}
             oldBalance={oldBalance}
             totalAmount={totalAmount}
