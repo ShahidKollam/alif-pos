@@ -23,6 +23,7 @@ import AddCustomerModal from './components/AddCustomerModal';
 import InlineReturnTable from './components/InlineReturnTable';
 import BillPreviewModal from './components/BillPreviewModal';
 import RateCalculatorModal from './components/RateCalculatorModal';
+import PostSavePrintDialog from './components/PostSavePrintDialog';
 import { buildWhatsAppText as buildBillText, printBillHtml } from './utils/billPrintTemplate';
 
 const unitLabels = { piece: 'PCS', box: 'Box', packet: 'Packet', kg: 'KG', gram: 'GM', litre: 'L', ml: 'ML', bottle: 'Bottle', dozen: 'Dozen', meter: 'MTR' };
@@ -50,6 +51,8 @@ export default function Billing({ showToast }) {
   const [previewOpen, setPreviewOpen] = useState(false);
   const [calcOpen, setCalcOpen] = useState(false);
   const [calcRowKey, setCalcRowKey] = useState(null);
+  const [postSavePrint, setPostSavePrint] = useState(null);
+  const [postSavePrintBusy, setPostSavePrintBusy] = useState(false);
   const suggestionsRef = useRef([]);
   const highlightRef = useRef(-1);
   const listBoxRef = useRef(null);
@@ -234,6 +237,17 @@ export default function Billing({ showToast }) {
     const t = newTab();
     setTabs((prev) => [...prev, t]);
     setActiveId(t.id);
+  }
+
+  function replaceSavedTabWithNewBill(tabId) {
+    focusTargetRef.current = 'customer';
+    const nextTab = newTab();
+    setTabs((previous) => {
+      const index = previous.findIndex((current) => current.id === tabId);
+      if (index < 0) return [...previous, nextTab];
+      return [...previous.slice(0, index), nextTab, ...previous.slice(index + 1)];
+    });
+    setActiveId(nextTab.id);
   }
 
   function closeTab(id, e) {
@@ -508,7 +522,7 @@ export default function Billing({ showToast }) {
   async function saveBill() {
     const isBalancePayment = !filledItems.length && !!tab.customerId && oldBalance > 0 && received > 0;
     if (!filledItems.length && !isBalancePayment) { showToast('Add a product, or enter a payment for the customer balance', 'error'); return; }
-    if (saving) return;
+    if (saving || postSavePrint) return;
     setSaving(true);
     try {
       let notesOut = tab.notes || '';
@@ -558,8 +572,34 @@ export default function Billing({ showToast }) {
         const list = await api.customers.list({ activeOnly: true });
         setCustomers(list);
       } catch (_) {}
+
+      setPostSavePrint({
+        tabId: tab.id,
+        invoiceNumber: result.invoiceNumber,
+        updated: !!result.updated,
+        printContext: { ...billPrintCtx(), tab: { ...tab, ...balPatch } },
+      });
     } catch (err) { showToast(err.message || 'Save failed', 'error'); }
     finally { setSaving(false); }
+  }
+
+  async function resolvePostSavePrint(shouldPrint) {
+    const prompt = postSavePrint;
+    if (!prompt || postSavePrintBusy) return;
+    setPostSavePrintBusy(true);
+    try {
+      if (shouldPrint) {
+        const printResult = await printBillHtml(
+          prompt.printContext,
+          (html) => api.printHtml(html, { silent: true })
+        );
+        if (printResult?.ok === false) showToast(printResult.error || 'Print failed', 'error');
+      }
+      replaceSavedTabWithNewBill(prompt.tabId);
+      setPostSavePrint(null);
+    } finally {
+      setPostSavePrintBusy(false);
+    }
   }
 
   function billPrintCtx() {
@@ -949,6 +989,9 @@ export default function Billing({ showToast }) {
     } else if (e.key === 'ArrowDown') {
       e.preventDefault();
       focusFirstProduct();
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      focusFirstProduct();
     }
   }
 
@@ -1000,8 +1043,13 @@ export default function Billing({ showToast }) {
                       return;
                     }
                     if (!showCust && e.key === 'ArrowUp') {
-                      if (!tab.customerId && custQ) setShowCust(true);
                       e.preventDefault();
+                      window.dispatchEvent(new CustomEvent('alif:focus-billing-tab'));
+                      return;
+                    }
+                    if (!showCust && e.key === 'Enter') {
+                      e.preventDefault();
+                      wrRef.current?.focus();
                       return;
                     }
                     if (!showCust) return;
@@ -1095,7 +1143,7 @@ export default function Billing({ showToast }) {
                       <td className="text-center text-black font-bold">{serial}</td>
                       <td className="relative">
                         <input ref={(el) => { if (el) productInputRefs.current[row.rowKey] = el; }}
-                          className="w-full bg-transparent border-0 outline-none font-bold text-black text-[13.5px] py-0.5 px-0" placeholder="Type product name…"
+                          className="w-full bg-transparent border-0 outline-none font-bold text-black text-[13.5px] py-0.5 px-0"
                           value={activeRowKey === row.rowKey && showSug ? rowQuery : row.productName || ''}
                           onChange={(e) => { const v = e.target.value; setActiveRowKey(row.rowKey); setRowQuery(v); setShowSug(v.trim().length > 0); placeDropdown(row.rowKey); if (v.trim().length > 0) window.dispatchEvent(new CustomEvent('alif:collapse-sidebar')); if (row.productId) updateRow(row.rowKey, { productId: null, productName: v, unit: null, stock: null }); else updateRow(row.rowKey, { productName: v }); }}
                           onFocus={(e) => { e.target.select(); setActiveRowKey(row.rowKey); setRowQuery(row.productName || ''); setShowSug(false); setSuggestions([]); }}
@@ -1222,6 +1270,15 @@ export default function Billing({ showToast }) {
         onChangePhone={setAddCustPhone}
         onClose={() => setAddCustOpen(false)}
         onSave={saveNewCustomer}
+      />
+
+      <PostSavePrintDialog
+        open={!!postSavePrint}
+        invoiceNumber={postSavePrint?.invoiceNumber || ''}
+        updated={!!postSavePrint?.updated}
+        busy={postSavePrintBusy}
+        onPrint={() => resolvePostSavePrint(true)}
+        onSkip={() => resolvePostSavePrint(false)}
       />
 
       <RateCalculatorModal

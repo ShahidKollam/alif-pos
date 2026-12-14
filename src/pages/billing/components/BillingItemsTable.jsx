@@ -21,7 +21,7 @@ export default function BillingItemsTable({
           return <tr key={row.rowKey}>
             <td className="text-center text-slate-500 font-medium">{serial}</td>
             <td className="relative">
-              <input ref={(el) => { if (el) productInputRefs.current[row.rowKey] = el; }} className="w-full bg-transparent border-0 outline-none font-bold text-black text-[13.5px] py-0.5 px-0" placeholder="Type product name…" value={activeRowKey === row.rowKey && showSug ? rowQuery : row.productName || ''}
+              <input ref={(el) => { if (el) productInputRefs.current[row.rowKey] = el; }} className="w-full bg-transparent border-0 outline-none font-bold text-black text-[13.5px] py-0.5 px-0" value={activeRowKey === row.rowKey && showSug ? rowQuery : row.productName || ''}
                 onChange={(e) => { const v = e.target.value; setActiveRowKey(row.rowKey); setRowQuery(v); setShowSug(v.trim().length > 0); placeDropdown(row.rowKey); if (row.productId) updateRow(row.rowKey, { productId: null, productName: v, stock: null }); else updateRow(row.rowKey, { productName: v }); }}
                 onFocus={() => { setActiveRowKey(row.rowKey); setRowQuery(row.productName || ''); setShowSug(false); setSuggestions([]); }} onBlur={() => setTimeout(() => setShowSug(false), 160)} onKeyDown={(e) => { onProductKey(e, row); if (!showSug) onRowNavKey(e, idx); }} />
               {isActive && <div ref={listBoxRef} role="listbox" className={`absolute left-0 right-0 z-30 bg-white border border-slate-200 rounded-lg shadow-xl max-h-48 overflow-y-auto ${sugUp ? 'bottom-full mb-0.5' : 'top-full mt-0.5'}`}>
