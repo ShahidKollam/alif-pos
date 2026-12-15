@@ -146,17 +146,17 @@ export default function Stock({ showToast }) {
         </div>
       )}
       {adjust && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40" onClick={() => setAdjust(null)}>
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40" role="dialog" aria-modal="true" aria-labelledby="stock-adjust-title" onClick={() => setAdjust(null)}>
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm mx-4 p-5" onClick={(e) => e.stopPropagation()}>
-            <h2 className="font-semibold mb-1">Adjust stock</h2>
+            <h2 id="stock-adjust-title" className="font-semibold mb-1">Adjust stock</h2>
             <p className="text-sm text-slate-500 mb-3">{adjust.name} · current {adjust.currentStock}</p>
             <label className="text-xs text-slate-500">Change (+ increase / − decrease)</label>
             <input type="number" className="field mt-1 mb-2" value={qty} onChange={(e) => setQty(e.target.value)} autoFocus />
             <label className="text-xs text-slate-500">Notes</label>
             <input className="field mt-1 mb-4" value={notes} onChange={(e) => setNotes(e.target.value)} />
             <div className="flex justify-end gap-2">
-              <button className="btn btn-ghost" onClick={() => setAdjust(null)}>Cancel</button>
               <button className="btn btn-primary" onClick={doAdjust}>Apply</button>
+              <button className="btn btn-ghost" onClick={() => setAdjust(null)}>Cancel</button>
             </div>
           </div>
         </div>

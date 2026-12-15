@@ -35,7 +35,7 @@ export function emptyRow() {
   };
 }
 
-function emptyBillRows(count = 10) {
+function emptyBillRows(count = 1) {
   return Array.from({ length: count }, () => emptyRow());
 }
 
@@ -55,11 +55,13 @@ export function tabLabel(t) {
 
 export function migrateItems(items) {
   if (!Array.isArray(items) || !items.length) return [emptyRow()];
-  return items.map((it) => ({
+  const migrated = items.map((it) => ({
     rowKey: it.rowKey || `r${rowSeq++}`, productId: it.productId ?? null, productName: it.productName || '', category: (it.category && String(it.category).trim()) || null, unit: it.unit || null,
     stock: it.stock ?? null, wholesalePrice: it.wholesalePrice ?? 0, retailPrice: it.retailPrice ?? 0, mrp: it.mrp ?? 0,
     quantity: it.quantity === 0 || it.quantity ? it.quantity : '', rateOverride: it.rateOverride != null && it.rateOverride !== '' ? it.rateOverride : '', verified: !!it.verified, hasPersonalPrice: !!it.hasPersonalPrice
   }));
+  const products = migrated.filter((item) => item.productId);
+  return [...products, emptyRow()];
 }
 
 export function initFromStorage() {

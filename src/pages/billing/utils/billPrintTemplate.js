@@ -505,7 +505,7 @@ export function buildReceiptHtml(ctx) {
   let paymentBlock = summaryRow(
     'Paid Amount',
     fmtNum(summary.paidAmount),
-    'strong'
+    'paid-amount'
   );
 
   if (summary.paymentMethod === 'both') {
@@ -623,20 +623,20 @@ export function buildReceiptHtml(ctx) {
       width: 100%;
       border-collapse: collapse;
       table-layout: fixed;
-      font-size: 11.5px;
+      font-size: 11px;
       line-height: 1.2;
     }
 
     .col-no {
-      width: 6%;
+      width: 4%;
     }
 
     .col-mrp {
-      width: 19%;
+      width: 18%;
     }
 
     .col-name {
-      width: 35%;
+      width: 33%;
     }
 
     .col-qty {
@@ -648,11 +648,11 @@ export function buildReceiptHtml(ctx) {
     }
 
     .col-amount {
-      width: 25%;
+      width: 30%;
     }
 
     .products th {
-      font-size: 11.5px;
+      font-size: 11px;
       font-weight: 700;
       padding: 2px 2px;
       border-bottom: 1px solid #000000;
@@ -672,6 +672,17 @@ export function buildReceiptHtml(ctx) {
       padding-right: 5px;
     }
 
+    /* Keep No and MRP visually close without affecting the other columns. */
+    .products th:first-child,
+    .products td:first-child {
+      padding-right: 0;
+    }
+
+    .products th:nth-child(2),
+    .products td:nth-child(2) {
+      padding-left: 0;
+    }
+
     .products th:nth-child(3),
     .products td:nth-child(3) {
       padding-left: 5px;
@@ -688,7 +699,7 @@ export function buildReceiptHtml(ctx) {
 
     .product-name {
       font-weight: 600;
-      font-size: 11.5px;
+      font-size: 11px;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -750,22 +761,13 @@ export function buildReceiptHtml(ctx) {
       font-weight: 700;
     }
 
-    .bill-amount {
-      font-size: 14px;
-      font-weight: 800;
-      padding: 3px 0;
-    }
-
-    .total-amount {
+    .bill-amount,
+    .total-amount,
+    .paid-amount,
+    .balance-amount {
       font-size: 15px;
       font-weight: 800;
-      padding: 4px 0;
-    }
-
-    .balance-amount {
-      font-size: 11.5px;
-      font-weight: 700;
-      padding: 1px 0;
+      padding: 3px 0;
     }
 
     .payment-detail {

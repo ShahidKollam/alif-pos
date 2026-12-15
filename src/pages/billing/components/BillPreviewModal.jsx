@@ -102,6 +102,9 @@ export default function BillPreviewModal({
   return (
     <div
       className="bill-preview-modal fixed inset-0 z-[80] flex items-center justify-center bg-black/40 p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="bill-preview-title"
       onClick={onClose}
     >
       <div
@@ -111,7 +114,7 @@ export default function BillPreviewModal({
         {/* Modal header */}
 
         <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200 shrink-0">
-          <h2 className="text-sm font-bold text-black">
+          <h2 id="bill-preview-title" className="text-sm font-bold text-black">
             Bill preview
           </h2>
 

@@ -44,8 +44,8 @@ export default function PostSavePrintDialog({ open, invoiceNumber, updated, busy
           <p className="mt-1.5 text-xs leading-5 text-slate-500">After your choice, this bill will close and a fresh bill will open.</p>
         </div>
         <div className="flex gap-2 border-t border-slate-100 bg-slate-50 px-5 py-3">
-          <button ref={skipRef} type="button" className="btn btn-ghost flex-1" disabled={busy} onClick={onSkip}><FilePlus size={15} /> No, new bill</button>
           <button ref={printRef} type="button" className="btn btn-primary flex-1" disabled={busy} onClick={onPrint}><Printer size={15} /> {busy ? 'Printing…' : 'Print now'}</button>
+          <button ref={skipRef} type="button" className="btn btn-ghost flex-1" disabled={busy} onClick={onSkip}><FilePlus size={15} /> No, new bill</button>
         </div>
         <p className="bg-slate-50 px-5 pb-3 text-center text-[11px] text-slate-500">Enter: print · Esc: new bill</p>
       </section>

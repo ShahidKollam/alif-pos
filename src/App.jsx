@@ -105,7 +105,58 @@ export default function App() {
   }, [showToast]);
 
   useEffect(() => {
+    const nonNavigableInputTypes = new Set([
+      'button', 'checkbox', 'color', 'date', 'datetime-local', 'file',
+      'hidden', 'image', 'radio', 'range', 'reset', 'submit', 'time', 'week',
+    ]);
+    const getNavigationScope = (target) => target.closest('[role="dialog"], [aria-modal="true"]')
+      || target.closest('main')
+      || document.body;
+    const getNavigableControls = (scope) => Array.from(scope.querySelectorAll(
+      'input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), [tabindex="0"]'
+    )).filter((control) => control.offsetParent !== null && !control.hasAttribute('readonly'));
+    const focusControl = (control) => {
+      control?.focus();
+      if (control instanceof HTMLInputElement || control instanceof HTMLTextAreaElement) control.select?.();
+    };
+    const moveFormFocus = (target, direction) => {
+      const controls = getNavigableControls(getNavigationScope(target));
+      const currentIndex = controls.indexOf(target);
+      if (currentIndex < 0) return false;
+      const nextIndex = currentIndex + direction;
+      if (nextIndex < 0 || nextIndex >= controls.length) return false;
+      focusControl(controls[nextIndex]);
+      return true;
+    };
     const handler = (e) => {
+      // Component and modal handlers run first. Respect their shortcuts and
+      // only provide a fallback when they did not handle the key.
+      if (e.defaultPrevented) return;
+      if (e.key === 'Escape') {
+        if (page !== 'billing') {
+          e.preventDefault();
+          setPage('billing');
+        }
+        return;
+      }
+      const target = e.target;
+      const isEditableInput = target instanceof HTMLInputElement
+        && !target.readOnly
+        && !nonNavigableInputTypes.has(target.type);
+      if (!e.ctrlKey && !e.metaKey && !e.altKey && isEditableInput) {
+        if (e.key === 'Enter' && moveFormFocus(target, 1)) {
+          e.preventDefault();
+          return;
+        }
+        if (e.key === 'ArrowDown' && moveFormFocus(target, 1)) {
+          e.preventDefault();
+          return;
+        }
+        if (e.key === 'ArrowUp' && moveFormFocus(target, -1)) {
+          e.preventDefault();
+          return;
+        }
+      }
       if (e.key === 'F1') { e.preventDefault(); setShowHelp(true); return; }
       if (e.key === 'F2') {
         if (page === 'billing') {

@@ -238,10 +238,10 @@ export default function Products({ showToast }) {
         </div>
       )}
       {modal && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40" onClick={() => setModal(null)}>
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40" role="dialog" aria-modal="true" aria-labelledby="product-modal-title" onClick={() => setModal(null)}>
           <div className="bg-white rounded-[14px] shadow-2xl w-full max-w-lg mx-4 overflow-hidden" onClick={(e) => e.stopPropagation()}>
             <div className="flex justify-between items-center px-5 py-3 border-b">
-              <h2 className="font-semibold">{modal === 'add' ? 'Add Product' : 'Edit Product'}</h2>
+              <h2 id="product-modal-title" className="font-semibold">{modal === 'add' ? 'Add Product' : 'Edit Product'}</h2>
               <button onClick={() => setModal(null)} className="p-1 hover:bg-slate-100 rounded-lg"><X size={16} /></button>
             </div>
             <div className="px-5 py-4 grid grid-cols-2 gap-3 text-sm">
@@ -257,8 +257,8 @@ export default function Products({ showToast }) {
               <div><label className="text-xs text-slate-500">Min stock level</label><input type="number" className="field mt-1" value={form.minStockLevel} onChange={(e) => setForm({ ...form, minStockLevel: e.target.value })} /></div>
             </div>
             <div className="px-5 py-3 border-t flex justify-end gap-2">
-              <button type="button" className="btn btn-ghost" onClick={() => setModal(null)}>Cancel</button>
               <button type="button" className="btn btn-primary" disabled={saving} onClick={save}>{saving ? 'Saving…' : 'Save'}</button>
+              <button type="button" className="btn btn-ghost" onClick={() => setModal(null)}>Cancel</button>
             </div>
           </div>
         </div>
