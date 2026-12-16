@@ -14,10 +14,10 @@ export default function PostSavePrintDialog({ open, invoiceNumber, updated, busy
         if (!busy) onSkip();
       } else if (event.key === 'ArrowLeft') {
         event.preventDefault();
-        skipRef.current?.focus();
+        printRef.current?.focus();
       } else if (event.key === 'ArrowRight') {
         event.preventDefault();
-        printRef.current?.focus();
+        skipRef.current?.focus();
       }
     };
     window.addEventListener('keydown', onKeyDown, true);

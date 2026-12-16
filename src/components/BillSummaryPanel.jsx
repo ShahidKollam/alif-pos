@@ -34,7 +34,8 @@ export default function BillSummaryPanel({
   onSave,
   onWhatsApp,
   onPrint,
-  onPreview
+  onPreview,
+  onLockedEdit
 }) {
   const actionRefs = useRef([]);
   const summaryRef = useRef(null);
@@ -256,6 +257,21 @@ export default function BillSummaryPanel({
             </div>
           </div>
           {payMethod !== 'both' ? (
+            <>
+            {customerAdvance > 0 ? (
+              <div className="t-row">
+                <label className="flex items-center gap-2 text-xs text-black font-medium flex-1">
+                  <input
+                    type="checkbox"
+                    data-billing-summary-focus
+                    checked={!!tab.applyAdvance}
+                    onChange={(e) => { if (tab.savedInvoiceId) { onLockedEdit?.('Apply Advance', e.currentTarget); return; } onUpdateTab({ applyAdvance: e.target.checked, amountEdited: false }); }}
+                  />
+                  Apply advance {formatINR(customerAdvance)}{tab.applyAdvance && appliedAdvance > 0 ? ' · Applied ✓' : ''}
+                </label>
+                {tab.applyAdvance && appliedAdvance > 0 ? <span className="t-value text-emerald-700 font-semibold">− {formatINR(appliedAdvance)}</span> : null}
+              </div>
+            ) : null}
             <div className="t-row">
               <span className="t-label">Paid Amount</span>
               <input
@@ -268,6 +284,7 @@ export default function BillSummaryPanel({
                 className="field"
               />
             </div>
+            </>
           ) : (
             <>
               <div className="t-row !grid-cols-2 gap-2 bg-slate-50/70 py-1.5">
@@ -315,9 +332,9 @@ export default function BillSummaryPanel({
                       type="checkbox"
                     data-billing-summary-focus
                       checked={!!tab.applyAdvance}
-                      onChange={(e) => onUpdateTab({ applyAdvance: e.target.checked, amountEdited: false })}
+                      onChange={(e) => { if (tab.savedInvoiceId) { onLockedEdit?.('Apply Advance', e.currentTarget); return; } onUpdateTab({ applyAdvance: e.target.checked, amountEdited: false }); }}
                     />
-                    Apply advance {formatINR(customerAdvance)}
+                    Apply advance {formatINR(customerAdvance)}{tab.applyAdvance && appliedAdvance > 0 ? ' · Applied ✓' : ''}
                   </label>
                   {tab.applyAdvance && appliedAdvance > 0 ? (
                     <span className="t-value text-emerald-700 font-semibold">− {formatINR(appliedAdvance)}</span>
@@ -330,22 +347,6 @@ export default function BillSummaryPanel({
               </div>
             </>
           )}
-          {payMethod !== 'both' && customerAdvance > 0 ? (
-            <div className="t-row">
-              <label className="flex items-center gap-2 text-xs text-black font-medium flex-1">
-                <input
-                  type="checkbox"
-                  data-billing-summary-focus
-                  checked={!!tab.applyAdvance}
-                  onChange={(e) => onUpdateTab({ applyAdvance: e.target.checked, amountEdited: false })}
-                />
-                Apply advance {formatINR(customerAdvance)}
-              </label>
-              {tab.applyAdvance && appliedAdvance > 0 ? (
-                <span className="t-value text-emerald-700 font-semibold">− {formatINR(appliedAdvance)}</span>
-              ) : null}
-            </div>
-          ) : null}
           <div className="t-row">
             <span className="t-label">Balance Amount</span>
             <span className="t-value">{formatINR(stillDue)}</span>

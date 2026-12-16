@@ -7,6 +7,17 @@ import { useTableKeyboardNav } from '../utils/useTableKeyboardNav';
 
 const empty = { name: '', productCode: '', category: 'General', unit: 'piece', purchaseCost: '', wholesalePrice: '', retailPrice: '', mrp: '', openingStock: 0, minStockLevel: 0 };
 const PAGE_SIZE = 50;
+const UNIT_OPTIONS = [
+  { label: 'Pcs.', value: 'piece' },
+  { label: 'Units', value: 'unit' },
+  { label: 'Kgs.', value: 'kg' },
+  { label: 'Gms.', value: 'gm' },
+  { label: 'Nos.', value: 'NOS' },
+  { label: 'Metre', value: 'meter' },
+  { label: 'Dozen', value: 'dozen' },
+  { label: 'Tonne', value: 'tonne' },
+  { label: 'N.A.', value: 'N.A.' },
+];
 
 export default function Products({ showToast }) {
   const [products, setProducts] = useState([]);
@@ -24,6 +35,18 @@ export default function Products({ showToast }) {
   const debounceRef = useRef(null);
   const searchInputRef = useRef(null);
   const tableBodyRef = useRef(null);
+  const unitPickerOpenRef = useRef(false);
+
+  const focusNextModalControl = (current) => {
+    requestAnimationFrame(() => {
+      const dialog = current?.closest?.('[role="dialog"]');
+      if (!dialog) return;
+      const controls = Array.from(dialog.querySelectorAll('input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled])'))
+        .filter((control) => control.offsetParent !== null);
+      const next = controls[controls.indexOf(current) + 1];
+      next?.focus();
+    });
+  };
 
   // Focus search on page open
   useEffect(() => {
@@ -248,7 +271,7 @@ export default function Products({ showToast }) {
               <div className="col-span-2"><label className="text-xs text-slate-500">Name *</label><input className="field mt-1" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} autoFocus /></div>
               <div><label className="text-xs text-slate-500">Code (auto)</label><input className="field mt-1 bg-slate-50" value={form.productCode} disabled placeholder="Auto" /></div>
               <div><label className="text-xs text-slate-500">Category</label><input className="field mt-1" list="cats" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} /><datalist id="cats">{categories.map((c) => <option key={c} value={c} />)}</datalist></div>
-              <div><label className="text-xs text-slate-500">Unit</label><input className="field mt-1" value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} /></div>
+              <div><label className="text-xs text-slate-500">Unit</label><select className="field mt-1" value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} onBlur={() => { unitPickerOpenRef.current = false; }} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (!unitPickerOpenRef.current) { unitPickerOpenRef.current = true; e.currentTarget.showPicker?.(); } else { unitPickerOpenRef.current = false; focusNextModalControl(e.currentTarget); } return; } if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !unitPickerOpenRef.current) { e.preventDefault(); const controls = Array.from(e.currentTarget.closest('[role="dialog"]').querySelectorAll('input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled])')).filter((control) => control.offsetParent !== null); const index = controls.indexOf(e.currentTarget); controls[index + (e.key === 'ArrowUp' ? -1 : 1)]?.focus(); } }}>{UNIT_OPTIONS.map((unit) => <option key={unit.value} value={unit.value}>{unit.label}</option>)}</select></div>
               <div><label className="text-xs text-slate-500">Purchase cost ₹</label><input type="number" className="field mt-1" value={form.purchaseCost} onChange={(e) => setForm({ ...form, purchaseCost: e.target.value })} /></div>
               <div><label className="text-xs text-slate-500">Wholesale ₹</label><input type="number" className="field mt-1" value={form.wholesalePrice} onChange={(e) => setForm({ ...form, wholesalePrice: e.target.value })} /></div>
               <div><label className="text-xs text-slate-500">Retail ₹</label><input type="number" className="field mt-1" value={form.retailPrice} onChange={(e) => setForm({ ...form, retailPrice: e.target.value })} /></div>

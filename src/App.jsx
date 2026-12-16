@@ -143,16 +143,19 @@ export default function App() {
       const isEditableInput = target instanceof HTMLInputElement
         && !target.readOnly
         && !nonNavigableInputTypes.has(target.type);
+      // Native datalist-backed inputs (for example Product Category) own
+      // Up/Down navigation so the browser can open and move through options.
+      const isDropdownInput = target instanceof HTMLInputElement && !!target.list;
       if (!e.ctrlKey && !e.metaKey && !e.altKey && isEditableInput) {
         if (e.key === 'Enter' && moveFormFocus(target, 1)) {
           e.preventDefault();
           return;
         }
-        if (e.key === 'ArrowDown' && moveFormFocus(target, 1)) {
+        if (e.key === 'ArrowDown' && !isDropdownInput && moveFormFocus(target, 1)) {
           e.preventDefault();
           return;
         }
-        if (e.key === 'ArrowUp' && moveFormFocus(target, -1)) {
+        if (e.key === 'ArrowUp' && !isDropdownInput && moveFormFocus(target, -1)) {
           e.preventDefault();
           return;
         }
@@ -183,7 +186,7 @@ export default function App() {
         setTimeout(() => window.dispatchEvent(new CustomEvent('alif:open-add-product')), 50);
         return;
       }
-      if (e.altKey && (e.key === '1' || e.code === 'Digit1')) {
+      if (e.altKey && (e.key === '1' || e.code === 'Digit1' || e.code === 'Numpad1')) {
         e.preventDefault();
         setPage('billing');
         setTimeout(() => window.dispatchEvent(new CustomEvent('alif:open-last-bill')), 50);
@@ -248,7 +251,17 @@ export default function App() {
       }
     };
     window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
+    const blockAltNumpadCharacter = (e) => {
+      if (e.altKey && (e.code === 'Numpad1' || e.key === '☺' || e.key === '\u0001')) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+    window.addEventListener('keypress', blockAltNumpadCharacter, true);
+    return () => {
+      window.removeEventListener('keydown', handler);
+      window.removeEventListener('keypress', blockAltNumpadCharacter, true);
+    };
   }, [toggleFullscreen, page]);
 
   if (!ready) {
