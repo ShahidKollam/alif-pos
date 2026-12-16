@@ -25,9 +25,10 @@ import BillPreviewModal from './components/BillPreviewModal';
 import RateCalculatorModal from './components/RateCalculatorModal';
 import PostSavePrintDialog from './components/PostSavePrintDialog';
 import DuplicateBillItemDialog from './components/DuplicateBillItemDialog';
+import EditLockedDialog from './components/EditLockedDialog';
 import { buildWhatsAppText as buildBillText, printBillHtml } from './utils/billPrintTemplate';
 
-const unitLabels = { piece: 'PCS', box: 'Box', packet: 'Packet', kg: 'KG', gram: 'GM', litre: 'L', ml: 'ML', bottle: 'Bottle', dozen: 'Dozen', meter: 'MTR' };
+const unitLabels = { piece: 'Pcs.', unit: 'Units', kg: 'Kgs.', gm: 'Gms.', NOS: 'Nos.', meter: 'Metre', dozen: 'Dozen', tonne: 'Tonne', 'N.A.': 'N.A.', box: 'box', packet: 'packet', gram: 'gram', litre: 'litre', ml: 'ml', bottle: 'bottle', 'Pcs.': 'Pcs.', Units: 'Units', 'Kgs.': 'Kgs.', 'Gms.': 'Gms.', 'Nos.': 'Nos.', Metre: 'Metre', Tonne: 'Tonne' };
 
 export default function Billing({ showToast }) {
   const initial = useRef(null);
@@ -55,6 +56,8 @@ export default function Billing({ showToast }) {
   const [postSavePrint, setPostSavePrint] = useState(null);
   const [postSavePrintBusy, setPostSavePrintBusy] = useState(false);
   const [duplicateItemPrompt, setDuplicateItemPrompt] = useState(null);
+  const [lockedEditField, setLockedEditField] = useState('');
+  const lockedEditReturnRef = useRef(null);
   const duplicateItemPromptRef = useRef(null);
   const suggestionsRef = useRef([]);
   const highlightRef = useRef(-1);
@@ -67,6 +70,7 @@ export default function Billing({ showToast }) {
   const wrRef = useRef(null);
   const customerInputRef = useRef(null);
   const returnProductInputRef = useRef(null);
+  const returnToggleRef = useRef(null);
   const notesRef = useRef(null);
   const billNoInputRef = useRef(null);
   const focusTargetRef = useRef('customer'); // 'customer' | 'billNo' — set before activating a new tab
@@ -743,8 +747,11 @@ export default function Billing({ showToast }) {
   }
 
   function focusReturnSection() {
-    if (!tab.returnOpen) updateTab(tab.id, { returnOpen: true });
-    setTimeout(() => returnProductInputRef.current?.focus(), 0);
+    if (tab.returnOpen) {
+      setTimeout(() => returnProductInputRef.current?.focus(), 0);
+      return;
+    }
+    setTimeout(() => returnToggleRef.current?.focus(), 0);
   }
 
   function focusNotes() {
@@ -761,7 +768,7 @@ export default function Billing({ showToast }) {
       window.dispatchEvent(new CustomEvent('alif:focus-last-return-item'));
       return;
     }
-    focusLastBillItem();
+    setTimeout(() => returnToggleRef.current?.focus(), 0);
   }
 
   /** Block number-input spinner; arrows navigate only. */
@@ -994,6 +1001,11 @@ export default function Billing({ showToast }) {
   }
 
   function onWrKey(e) {
+    if (savedBillHeaderLocked && ['w', 'r'].includes(e.key.toLowerCase())) {
+      e.preventDefault();
+      setLockedEditField('Wholesale/Retail mode');
+      return;
+    }
     const k = e.key.toLowerCase();
     if (k === 'w') { e.preventDefault(); updateTab(tab.id, { billMode: 'wholesale' }); }
     else if (k === 'r') { e.preventDefault(); updateTab(tab.id, { billMode: 'retail' }); }
@@ -1015,6 +1027,19 @@ export default function Billing({ showToast }) {
 
 
   if (!tab) return null;
+  const savedBillHeaderLocked = !!tab.savedInvoiceId;
+  const closeLockedEdit = () => {
+    const source = lockedEditReturnRef.current;
+    lockedEditReturnRef.current = null;
+    setLockedEditField('');
+    requestAnimationFrame(() => {
+      const scope = source?.closest?.('.billing-summary-panel') || document.querySelector('.billing-summary-panel');
+      const controls = Array.from(scope?.querySelectorAll('[data-billing-summary-focus], button, input, select, textarea') || [])
+        .filter((control) => !control.disabled && control.offsetParent !== null);
+      const index = source ? controls.indexOf(source) : -1;
+      (controls[index + 1] || controls[0])?.focus();
+    });
+  };
 
   const custQ = (tab.customerQuery || '').trim().toLowerCase();
   const custMatches = customers.filter((c) => {
@@ -1042,11 +1067,12 @@ export default function Billing({ showToast }) {
             <div className="col-span-12 md:col-span-4">
               <label className="block text-[11px] font-bold text-black mb-0.5">Customer</label>
               <div className="relative">
-                <input ref={customerInputRef} data-billing-customer-search type="text" className="field bg-white pr-9" placeholder="Search name or phone…"
+                <input ref={customerInputRef} data-billing-customer-search type="text" readOnly={savedBillHeaderLocked} className="field bg-white pr-9" placeholder="Search name or phone…"
                   value={tab.customerQuery != null ? tab.customerQuery : tab.customerName || ''}
-                  onChange={(e) => { const query = e.target.value; updateTab(tab.id, { customerQuery: query, customerId: null, customerName: '', customerPhone: '', customerOutstanding: 0, customerAdvance: 0 }); setShowCust(query.trim().length > 0); setCustHighlight(0); }}
+                  onChange={(e) => { if (savedBillHeaderLocked) { setLockedEditField('Customer details'); return; } const query = e.target.value; updateTab(tab.id, { customerQuery: query, customerId: null, customerName: '', customerPhone: '', customerOutstanding: 0, customerAdvance: 0 }); setShowCust(query.trim().length > 0); setCustHighlight(0); }}
                   onFocus={(e) => e.target.select()} onBlur={() => setTimeout(() => setShowCust(false), 180)}
                   onKeyDown={(e) => {
+                    if (savedBillHeaderLocked && (e.key.length === 1 || e.key === 'Backspace' || e.key === 'Delete')) { e.preventDefault(); setLockedEditField('Customer details'); return; }
                     if (e.key === 'Tab' && !e.shiftKey) { setShowCust(false); setTimeout(() => wrRef.current?.focus(), 0); return; }
                     if (!showCust && e.key === 'ArrowRight') {
                       e.preventDefault();
@@ -1117,6 +1143,7 @@ export default function Billing({ showToast }) {
               <input ref={billNoInputRef} className="field bg-white font-mono font-semibold text-slate-700" value={tab.invoiceNo || ''} placeholder="Empty until save · or search saved bill" title="Type an existing bill number and press Enter to open it · F4 new tab here"
                 onFocus={(e) => e.target.select()}
                 onChange={(e) => updateTab(tab.id, { invoiceNo: e.target.value })}
+                onBeforeInput={(e) => { if (e.data === '☺' || e.data === '\u0001') e.preventDefault(); }}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') {
                     e.preventDefault();
@@ -1235,7 +1262,7 @@ export default function Billing({ showToast }) {
             </table>
           </div>
 
-          <button type="button" onClick={() => { const next = !tab.returnOpen; updateTab(tab.id, { returnOpen: next }); if (next) setTimeout(() => returnProductInputRef.current?.focus(), 0); }} className={`shrink-0 mb-2 w-full rounded-lg border px-3 py-2 text-left text-xs font-bold transition ${tab.returnOpen ? 'border-rose-400 bg-rose-50 text-rose-800' : 'border-slate-300 bg-white text-slate-700 hover:border-rose-300 hover:bg-rose-50'}`} title="Add return items (Alt+R)"><RotateCcw size={14} className="mr-2 inline" /> Return Items <span className="font-normal text-rose-700">— returned stock is added back on save</span><span className="float-right">{tab.returnOpen ? '▲' : '▼'}</span></button>
+          <button ref={returnToggleRef} type="button" onClick={() => { const next = !tab.returnOpen; updateTab(tab.id, { returnOpen: next }); if (next) setTimeout(() => returnProductInputRef.current?.focus(), 0); }} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (!tab.returnOpen) { updateTab(tab.id, { returnOpen: true }); setTimeout(() => returnProductInputRef.current?.focus(), 0); } } else if (e.key === 'ArrowUp' && !tab.returnOpen) { e.preventDefault(); focusLastBillItem(); } else if (e.key === 'ArrowDown' && !tab.returnOpen) { e.preventDefault(); focusNotes(); } }} className={`shrink-0 mb-2 w-full rounded-lg border px-3 py-2 text-left text-xs font-bold transition ${tab.returnOpen ? 'border-rose-400 bg-rose-50 text-rose-800' : 'border-slate-300 bg-white text-slate-700 hover:border-rose-300 hover:bg-rose-50'}`} title="Add return items (Alt+R)"><RotateCcw size={14} className="mr-2 inline" /> Return Items <span className="font-normal text-rose-700">— returned stock is added back on save</span><span className="float-right">{tab.returnOpen ? '▲' : '▼'}</span></button>
           {tab.returnOpen && <InlineReturnTable items={tab.returnItems || [{ ...emptyRow(), quantity: 0 }]} billMode={tab.billMode} onPick={pickReturnProduct} onChange={updateReturnRow} onRemove={removeReturnRow} search={(q) => api.products.search(q)} inputRef={returnProductInputRef} onArrowDownPastLast={focusNotes} onArrowUpPastFirst={focusLastBillItem} />}
           <div className="shrink-0 mb-1">
             <label className="block text-[11px] font-bold text-black mb-0.5">Notes</label>
@@ -1250,6 +1277,7 @@ export default function Billing({ showToast }) {
           onConfirm={() => { const pending = duplicateItemPrompt; duplicateItemPromptRef.current = null; setDuplicateItemPrompt(null); if (pending) applyProductToRow(pending.rowKey, pending.product, true); }}
           onCancel={() => { duplicateItemPromptRef.current = null; setDuplicateItemPrompt(null); }}
         />
+        <EditLockedDialog open={!!lockedEditField} field={lockedEditField} onClose={closeLockedEdit} />
 
         <BillSummaryPanel
             tab={tab}
@@ -1273,6 +1301,7 @@ export default function Billing({ showToast }) {
             onWhatsApp={shareWhatsApp}
             onPrint={printBill}
             onPreview={() => setPreviewOpen(true)}
+            onLockedEdit={(field, source) => { lockedEditReturnRef.current = source || null; setLockedEditField(field); }}
           />
       </div>
 

@@ -234,9 +234,9 @@ export function buildWhatsAppText(ctx) {
   if (!products.length) {
     lines.push('(No products - balance payment)');
   } else {
-    lines.push('No  MRP       Item');
+    lines.push('No     MRP     Item');
     products.forEach((product) => {
-      const name = `${String(product.no).padEnd(4)}${product.mrp.padEnd(10)}${product.name}${product.verified ? ' ✓' : ''}`;
+      const name = `${String(product.no).padEnd(6)}${product.mrp.padEnd(8)}${product.name}${product.verified ? ' ✓' : ''}`;
 
       const details = `Qty ${product.qty} = ${product.amount}`;
 
@@ -311,7 +311,7 @@ export function buildWhatsAppText(ctx) {
     summary.treatExcessAsAdvance
   ) {
     addRow(
-      'Extra as Advance',
+      'Advance Paid',
       fmtNum(summary.excess)
     );
   }
@@ -365,9 +365,9 @@ export function buildThermalReceiptText(ctx) {
   if (!products.length) {
     lines.push('(No products - balance payment)');
   } else {
-    lines.push(`${fit('No', 3)} ${fit('MRP', 8, 'right')} ${fit('Item', 15)} ${fit('Qty', 4, 'right')} ${fit('✓', 1)} ${fit('Amount', 10, 'right')}`);
+    lines.push(`${fit('No', 3)}     ${fit('MRP', 8, 'right')}     ${fit('Item', 15)} ${fit('Qty', 4, 'right')} ${fit('✓', 1)} ${fit('Amount', 10, 'right')}`);
     products.forEach((product) => {
-      lines.push(`${fit(product.no, 3)} ${fit(product.mrp, 8, 'right')} ${fit(product.name, 15)} ${fit(product.qty, 4, 'right')} ${fit(product.verified ? '✓' : '', 1)} ${fit(product.amount, 10, 'right')}`);
+      lines.push(`${fit(product.no, 3)}     ${fit(product.mrp, 8, 'right')}     ${fit(product.name, 15)} ${fit(product.qty, 4, 'right')} ${fit(product.verified ? '✓' : '', 1)} ${fit(product.amount, 10, 'right')}`);
     });
   }
 
@@ -393,7 +393,7 @@ export function buildThermalReceiptText(ctx) {
     addRow('Payment Mode', 'UPI');
   }
   addRow('Balance Amount', formatDrCr(summary.balanceAmount));
-  if (summary.excess > 0 && summary.treatExcessAsAdvance) addRow('Extra as Advance', fmtNum(summary.excess));
+  if (summary.excess > 0 && summary.treatExcessAsAdvance) addRow('Advance Paid', fmtNum(summary.excess));
   lines.push(separator);
   if (notes) {
     lines.push(`Note: ${notes}`);
@@ -675,12 +675,12 @@ export function buildReceiptHtml(ctx) {
     /* Keep No and MRP visually close without affecting the other columns. */
     .products th:first-child,
     .products td:first-child {
-      padding-right: 0;
+      padding-right: 5px;
     }
 
     .products th:nth-child(2),
     .products td:nth-child(2) {
-      padding-left: 0;
+      padding-left: 5px;
     }
 
     .products th:nth-child(3),
@@ -935,7 +935,7 @@ export function buildReceiptHtml(ctx) {
     ${summary.excess > 0 &&
       summary.treatExcessAsAdvance
       ? summaryRow(
-        'Extra as Advance',
+        'Advance Paid',
         fmtNum(summary.excess)
       )
       : ''

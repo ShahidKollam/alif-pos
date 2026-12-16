@@ -201,6 +201,22 @@ input:focus, textarea:focus {
   color: #fff !important;
   caret-color: #fff;
 }
+select:focus {
+  background: #000 !important;
+  color: #fff !important;
+  caret-color: #fff;
+}
+
+/* Modal inputs stay readable while focused and while text is being entered.
+   The explicit text-fill rule also covers browser/Electron native input paint. */
+[role="dialog"] input:focus,
+[role="dialog"] textarea:focus,
+[role="dialog"] select:focus {
+  background: #000 !important;
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+  caret-color: #fff !important;
+}
 button:focus-visible { border-color: transparent; }
 input[type=number]::-webkit-inner-spin-button,
 input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
