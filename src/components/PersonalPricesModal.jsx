@@ -12,12 +12,14 @@ export default function PersonalPricesModal({ open, customer, showToast, onClose
   const [loading, setLoading] = useState(false);
   const [productQ, setProductQ] = useState('');
   const [suggestions, setSuggestions] = useState([]);
+  const [highlight, setHighlight] = useState(-1);
   const [showSug, setShowSug] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [price, setPrice] = useState('');
   const [saving, setSaving] = useState(false);
   const productInputRef = useRef(null);
   const priceInputRef = useRef(null);
+  const suggestionListRef = useRef(null);
 
   const load = useCallback(async () => {
     if (!customer?.id) return;
@@ -39,6 +41,7 @@ export default function PersonalPricesModal({ open, customer, showToast, onClose
     setSelectedProduct(null);
     setPrice('');
     setSuggestions([]);
+    setHighlight(-1);
     setShowSug(false);
     load();
     const t = setTimeout(() => productInputRef.current?.focus(), 50);
@@ -56,7 +59,11 @@ export default function PersonalPricesModal({ open, customer, showToast, onClose
     const timer = setTimeout(async () => {
       try {
         const list = await api.products.search(q);
-        if (!cancelled) setSuggestions(Array.isArray(list) ? list.slice(0, 12) : []);
+        if (!cancelled) {
+          const matches = Array.isArray(list) ? list : [];
+          setSuggestions(matches);
+          setHighlight(matches.length ? 0 : -1);
+        }
       } catch {
         if (!cancelled) setSuggestions([]);
       }
@@ -76,6 +83,12 @@ export default function PersonalPricesModal({ open, customer, showToast, onClose
     return () => window.removeEventListener('keydown', closeOnEscape, true);
   }, [open, onClose]);
 
+  useEffect(() => {
+    if (highlight < 0 || !suggestionListRef.current) return;
+    const option = suggestionListRef.current.querySelector(`[data-personal-price-sug-idx="${highlight}"]`);
+    option?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [highlight]);
+
   if (!open || !customer) return null;
 
   function pickProduct(p) {
@@ -84,6 +97,7 @@ export default function PersonalPricesModal({ open, customer, showToast, onClose
     setProductQ(p.name || '');
     setShowSug(false);
     setSuggestions([]);
+    setHighlight(-1);
     const existing = rows.find((r) => Number(r.productId) === Number(p.id));
     if (existing) setPrice(String(existing.price));
     else setPrice('');
@@ -143,26 +157,22 @@ export default function PersonalPricesModal({ open, customer, showToast, onClose
       setShowSug(false);
       return;
     }
-    if (e.key === 'ArrowDown' && suggestions.length) {
+    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && suggestions.length) {
       e.preventDefault();
-      pickProduct(suggestions[0]);
+      setHighlight((current) => {
+        const direction = e.key === 'ArrowDown' ? 1 : -1;
+        return Math.min(Math.max(current + direction, 0), suggestions.length - 1);
+      });
       return;
     }
-    if (e.key === 'Enter' && suggestions.length === 1) {
+    if (e.key === 'Enter' && suggestions.length) {
       e.preventDefault();
-      pickProduct(suggestions[0]);
-    }
-  }
-
-  function onPriceKey(e) {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      savePrice();
+      pickProduct(suggestions[highlight >= 0 ? highlight : 0]);
     }
   }
 
   return (
-    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-labelledby="personal-prices-title" onClick={onClose}>
       <div
         className="bg-white rounded-xl shadow-2xl w-full max-w-lg max-h-[90vh] flex flex-col border border-slate-200"
         onClick={(e) => e.stopPropagation()}
@@ -171,7 +181,7 @@ export default function PersonalPricesModal({ open, customer, showToast, onClose
           <div className="flex items-center gap-2 min-w-0">
             <Tag size={16} className="text-amber-700 shrink-0" />
             <div className="min-w-0">
-              <h2 className="text-sm font-bold text-black truncate">Personal prices</h2>
+              <h2 id="personal-prices-title" className="text-sm font-bold text-black truncate">Personal prices</h2>
               <p className="text-[11px] text-slate-600 truncate">{customer.name}{customer.phone ? ` · ${customer.phone}` : ''}</p>
             </div>
           </div>
@@ -199,14 +209,16 @@ export default function PersonalPricesModal({ open, customer, showToast, onClose
               onKeyDown={onProductKey}
             />
             {showSug && suggestions.length > 0 && (
-              <div className="absolute z-10 left-0 right-0 mt-0.5 max-h-40 overflow-auto rounded-lg border border-slate-200 bg-white shadow-lg">
-                {suggestions.map((p) => (
+              <div ref={suggestionListRef} className="absolute z-10 left-0 right-0 mt-0.5 max-h-40 overflow-auto rounded-lg border-2 border-[#1a1a1a] bg-white shadow-lg">
+                {suggestions.map((p, index) => (
                   <button
                     key={p.id}
+                    data-personal-price-sug-idx={index}
                     type="button"
-                    className="w-full text-left px-3 py-2 text-sm hover:bg-amber-50 border-b border-slate-50 last:border-0"
+                    className={`w-full text-left px-3 py-1.5 text-sm border-b border-slate-50 last:border-0 ${index === highlight ? 'bg-slate-950 [&_div]:!text-white' : 'hover:bg-slate-100'}`}
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => pickProduct(p)}
+                    onMouseEnter={() => setHighlight(index)}
                   >
                     <div className="font-medium text-black">{p.name}</div>
                     <div className="text-[11px] text-slate-500">
@@ -228,7 +240,6 @@ export default function PersonalPricesModal({ open, customer, showToast, onClose
                 className="field mt-0.5 bg-amber-50 border-amber-200"
                 value={price}
                 onChange={(e) => setPrice(e.target.value)}
-                onKeyDown={onPriceKey}
                 placeholder="0.00"
                 disabled={!selectedProduct}
               />

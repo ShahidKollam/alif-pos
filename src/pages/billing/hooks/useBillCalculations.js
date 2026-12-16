@@ -28,7 +28,13 @@ export default function useBillCalculations(tab, rateOf) {
   const returnCredit = Number(tab?.returnCredit) || 0;
   const returnItems = useMemo(() => (tab?.returnItems || []).filter((i) => i.productId && Number(i.quantity) > 0), [tab?.returnItems]);
   const returnAmount = useMemo(() => roundMoney(returnItems.reduce((sum, i) => sum + (Number(rateOf(i)) || 0) * (Number(i.quantity) || 0), 0)), [returnItems, rateOf]);
-  const billAmount = roundMoney(Math.max(0, subtotal - discountVal - returnCredit - returnAmount));
+  // Round only the sale amount after discount. Returns and return credits are
+  // applied afterwards, so they can never change the round-off value.
+  const amountBeforeRoundOff = roundMoney(Math.max(0, subtotal - discountVal));
+  const amountBeforeRoundOffPaise = Math.round(amountBeforeRoundOff * 100);
+  const roundedSalePaise = Math.round(amountBeforeRoundOffPaise / 100) * 100;
+  const roundOff = roundMoney((roundedSalePaise - amountBeforeRoundOffPaise) / 100);
+  const billAmount = roundMoney(Math.max(0, (roundedSalePaise / 100) - returnCredit - returnAmount));
   const oldBalance = tab?.customerOutstanding || 0;
   const totalAmount = roundMoney(billAmount + oldBalance);
   const paidAmount = Number(tab?.amountReceived) || 0;
@@ -54,6 +60,7 @@ export default function useBillCalculations(tab, rateOf) {
     discountRaw,
     discountType,
     discountVal,
+    roundOff,
     billAmount,
     oldBalance,
     totalAmount,

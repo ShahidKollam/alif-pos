@@ -281,19 +281,19 @@ export default function RateCalculatorModal({
           <div className="flex gap-2 shrink-0">
             <button
               type="button"
-              onClick={onClose}
-              className="btn min-w-[72px] py-2 bg-white border border-slate-200 text-slate-700 hover:bg-slate-100"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
               onClick={handleApply}
               disabled={display === 'Error'}
               className="btn btn-primary min-w-[96px] py-2"
               title="Insert result as rate"
             >
               Use rate
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="btn min-w-[72px] py-2 bg-white border border-slate-200 text-slate-700 hover:bg-slate-100"
+            >
+              Cancel
             </button>
           </div>
         </div>

@@ -302,11 +302,11 @@ export default function Sales({ showToast }) {
       )}
 
       {detail && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40" onClick={() => setDetail(null)}>
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40" role="dialog" aria-modal="true" aria-labelledby="sale-detail-title" onClick={() => setDetail(null)}>
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg mx-4 overflow-hidden" onClick={(e) => e.stopPropagation()}>
             <div className="flex justify-between items-center px-5 py-3 border-b">
               <div>
-                <div className="font-semibold">{detail.invoiceNumber}</div>
+                <div id="sale-detail-title" className="font-semibold">{detail.invoiceNumber}</div>
                 <div className="text-xs text-slate-500">
                   {formatDateTime12(detail.invoiceDate)} · {detail.billingMode}
                   {detail.customerName ? ` · ${detail.customerName}` : ''}

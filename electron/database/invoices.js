@@ -165,7 +165,11 @@ export function saveInvoice(data) {
 
   const discountPaise = toPaise(data.discount || 0);
   if (discountPaise < 0 || discountPaise > subtotalPaise) throw new Error('Invalid discount amount');
-  const totalPaise = Math.max(0, subtotalPaise - discountPaise - returnPaise);
+  // Round the sale total after discount, before applying returns. A return must
+  // not change the round-off amount.
+  const saleAfterDiscountPaise = Math.max(0, subtotalPaise - discountPaise);
+  const roundedSalePaise = Math.round(saleAfterDiscountPaise / 100) * 100;
+  const totalPaise = Math.max(0, roundedSalePaise - returnPaise);
   const amountReceivedPaise = toPaise(data.amountReceived || 0);
   if (amountReceivedPaise < 0) throw new Error('Amount received cannot be negative');
   if (!validatedItems.length && (!data.customerId || amountReceivedPaise <= 0)) {

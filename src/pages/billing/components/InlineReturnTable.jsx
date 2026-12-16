@@ -9,6 +9,7 @@ export default function InlineReturnTable({ items, billMode, onPick, onChange, o
   const [suggestions, setSuggestions] = useState([]);
   const [highlight, setHighlight] = useState(-1);
   const [menuPosition, setMenuPosition] = useState(null);
+  const menuListRef = useRef(null);
   const inputEls = useRef({});
   const qtyEls = useRef({});
   const rateEls = useRef({});
@@ -52,7 +53,7 @@ export default function InlineReturnTable({ items, billMode, onPick, onChange, o
     const timer = setTimeout(async () => {
       try {
         const rows = await search(query);
-        if (!cancelled) { const list = Array.isArray(rows) ? rows.slice(0, 20) : []; setSuggestions(list); setHighlight(list.length ? 0 : -1); }
+        if (!cancelled) { const list = Array.isArray(rows) ? rows : []; setSuggestions(list); setHighlight(list.length ? 0 : -1); }
       } catch { if (!cancelled) { setSuggestions([]); setHighlight(-1); } }
     }, 80);
     return () => { cancelled = true; clearTimeout(timer); };
@@ -69,6 +70,12 @@ export default function InlineReturnTable({ items, billMode, onPick, onChange, o
       window.removeEventListener('scroll', updatePosition, true);
     };
   }, [activeKey, query]);
+
+  useEffect(() => {
+    if (highlight < 0 || !menuListRef.current) return;
+    const option = menuListRef.current.querySelector(`[data-return-sug-idx="${highlight}"]`);
+    option?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [highlight]);
 
   function choose(row, product) {
     if (!product) return;
@@ -94,12 +101,12 @@ export default function InlineReturnTable({ items, billMode, onPick, onChange, o
     const sugOpen = activeKey === row.rowKey && suggestions.length > 0 && query.trim();
     if (sugOpen && event.key === 'ArrowDown') {
       event.preventDefault();
-      setHighlight((h) => (h + 1) % suggestions.length);
+      setHighlight((h) => Math.min(h + 1, suggestions.length - 1));
       return;
     }
     if (sugOpen && event.key === 'ArrowUp') {
       event.preventDefault();
-      setHighlight((h) => (h - 1 + suggestions.length) % suggestions.length);
+      setHighlight((h) => Math.max(h - 1, 0));
       return;
     }
     if (event.key === 'Enter' && sugOpen) {
@@ -212,11 +219,11 @@ export default function InlineReturnTable({ items, billMode, onPick, onChange, o
     const left = Math.min(Math.max(gutter, rect.left), viewportWidth - width - gutter);
     const spaceBelow = viewportHeight - rect.bottom - gutter;
     const spaceAbove = rect.top - gutter;
-    const opensUp = spaceBelow < 180 && spaceAbove > spaceBelow;
+    const opensUp = spaceBelow < 260 && spaceAbove > spaceBelow;
     setMenuPosition({
       left,
       width,
-      maxHeight: Math.max(96, Math.min(192, opensUp ? spaceAbove : spaceBelow)),
+      maxHeight: Math.max(96, Math.min(320, opensUp ? spaceAbove : spaceBelow)),
       ...(opensUp
         ? { bottom: viewportHeight - rect.top + 4 }
         : { top: rect.bottom + 4 }),
@@ -232,7 +239,7 @@ export default function InlineReturnTable({ items, billMode, onPick, onChange, o
       <tbody>{items.map((row, index) => <tr key={row.rowKey}>
         <td className="text-center text-slate-500">{row.productId ? index + 1 : '·'}</td>
         <td className="relative"><input ref={(el) => { inputEls.current[row.rowKey] = el; if (index === 0 && inputRef) inputRef.current = el; }} className="w-full bg-transparent border-0 outline-none font-bold text-[13px] py-0.5" value={activeKey === row.rowKey ? query : (row.productName || '')} placeholder="Search product to return…" onFocus={(e) => { e.target.select(); setActiveKey(null); openSearch(row); }} onBlur={() => setTimeout(() => setActiveKey(null), 160)} onChange={(e) => { const value = e.target.value; setActiveKey(row.rowKey); setQuery(value); onChange(row.rowKey, { productName: value, productId: null }); }} onKeyDown={(e) => keyDown(e, row, index)} />
-          {activeKey === row.rowKey && query.trim() && menuPosition && createPortal(<div role="listbox" className="fixed z-[9999] overflow-y-auto rounded-lg border border-rose-200 bg-white shadow-xl" style={menuPosition}>{suggestions.length ? suggestions.map((product, i) => <button key={product.id} type="button" role="option" className={`w-full border-b border-slate-100 px-3 py-2 text-left text-[14px] last:border-0 flex gap-2 ${highlight === i ? 'bg-rose-100' : 'hover:bg-rose-50'}`} onMouseDown={(e) => { e.preventDefault(); choose(row, product); }} onMouseEnter={() => setHighlight(i)}><span className="flex-1 truncate font-bold text-black">{product.name}</span><span className="text-[12px] text-black font-bold tabular-nums">Stk {product.currentStock}</span><span className="text-[12px] text-black font-bold tabular-nums">W {formatINR(product.wholesalePrice)}</span><span className="text-[12px] text-black font-bold tabular-nums">R {formatINR(product.retailPrice)}</span></button>) : <div className="px-3 py-2 text-xs font-bold text-black">No match</div>}</div>, document.body)}</td>
+          {activeKey === row.rowKey && query.trim() && menuPosition && createPortal(<div ref={menuListRef} role="listbox" className="fixed z-[9999] overflow-y-auto rounded-lg border-2 border-[#1a1a1a] bg-white shadow-xl" style={menuPosition}>{suggestions.length ? suggestions.map((product, i) => <button key={product.id} data-return-sug-idx={i} type="button" role="option" className={`w-full border-b border-slate-100 px-2 py-0.5 text-left text-[13px] last:border-0 flex gap-2 ${highlight === i ? 'bg-slate-950 [&_span]:!text-white' : 'hover:bg-slate-100'}`} onMouseDown={(e) => { e.preventDefault(); choose(row, product); }} onMouseEnter={() => setHighlight(i)}><span className="flex-1 truncate font-bold text-black">{product.name}</span><span className="text-[11px] text-black font-bold tabular-nums">Stk {product.currentStock}</span><span className="text-[11px] text-black font-bold tabular-nums">W {formatINR(product.wholesalePrice)}</span><span className="text-[11px] text-black font-bold tabular-nums">R {formatINR(product.retailPrice)}</span></button>) : <div className="px-2 py-0.5 text-xs font-bold text-black">No match</div>}</div>, document.body)}</td>
         <td className="text-center"><input ref={(el) => { qtyEls.current[row.rowKey] = el; }} type="number" min="0" step="1" disabled={!row.productId} value={row.quantity} onFocus={(e) => e.target.select()} onChange={(e)=>onChange(row.rowKey,{quantity: e.target.value})} onKeyDown={(e) => onQtyKey(e, row, index)} className="w-14 text-center bg-transparent border-0 outline-none font-semibold" /></td>
         <td className="text-right"><input ref={(el) => { rateEls.current[row.rowKey] = el; }} type="number" min="0" step="0.01" disabled={!row.productId} value={row.rateOverride !== '' ? row.rateOverride : rateOf(row)} onFocus={(e) => e.target.select()} onChange={(e)=>onChange(row.rowKey,{rateOverride:e.target.value})} onKeyDown={(e) => onRateKey(e, row, index)} className="w-24 text-right bg-transparent border-0 outline-none font-semibold" /></td>
         <td className="text-right font-bold">{row.productId ? formatINR(rateOf(row) * (Number(row.quantity)||0)) : '—'}</td>

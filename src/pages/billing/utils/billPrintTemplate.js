@@ -133,6 +133,7 @@ function getBillSummary(ctx) {
     subtotal = 0,
     discountType,
     discountVal = 0,
+    roundOff = 0,
     billAmount = 0,
     oldBalance = 0,
     totalAmount = 0,
@@ -141,16 +142,6 @@ function getBillSummary(ctx) {
     appliedAdvance = 0,
     excess = 0,
   } = ctx;
-
-  const beforeRound =
-    Math.round(
-      (Number(subtotal) - Number(discountVal)) * 100
-    ) / 100;
-
-  const roundOff =
-    Math.round(
-      (Number(billAmount) - beforeRound) * 100
-    ) / 100;
 
   const discountNote =
     discountType === 'percent' && discountVal > 0
@@ -163,8 +154,7 @@ function getBillSummary(ctx) {
     subtotal,
     discountVal,
     discountNote,
-    beforeRound,
-    roundOff,
+    roundOff: Number(roundOff) || 0,
     billAmount,
     oldBalance: tab.customerId ? oldBalance : 0,
     returnCredit: Number(ctx.returnCredit ?? tab.returnCredit) || 0,
@@ -266,14 +256,16 @@ export function buildWhatsAppText(ctx) {
 
   lines.push(separator);
 
+  lines.push(amountInWords(summary.billAmount));
+
+  lines.push(separator);
+
+  if (summary.returnAmount > 0) addRow('Return Amount', `- ${fmtNum(summary.returnAmount)}`);
+
   addRow(
     'Bill Amount',
     fmtNum(summary.billAmount)
   );
-
-  lines.push(amountInWords(summary.billAmount));
-
-  lines.push(separator);
 
   // Customer account summary
   addRow(
@@ -282,7 +274,6 @@ export function buildWhatsAppText(ctx) {
   );
 
   if (summary.returnCredit > 0) addRow('Return Credit', `- ${fmtNum(summary.returnCredit)}`);
-  if (summary.returnAmount > 0) addRow('Return Amount', `- ${fmtNum(summary.returnAmount)}`);
 
   addRow(
     'Total Amount',
@@ -295,6 +286,8 @@ export function buildWhatsAppText(ctx) {
       `- ${fmtNum(summary.appliedAdvance)}`
     );
   }
+
+  lines.push(separator);
 
   addRow(
     'Paid Amount',
@@ -329,22 +322,94 @@ export function buildWhatsAppText(ctx) {
     lines.push(`Note: ${notes}`);
   }
 
+  lines.push('THANK YOU. VISIT US AGAIN.');
+  lines.push(separator);
+
+  return lines.join('\n');
+}
+
+/**
+ * Plain-text copy of the thermal receipt. It follows the same content order as
+ * buildReceiptHtml while using fixed-width columns so clipboard output remains
+ * readable when pasted into text-only applications.
+ */
+export function buildThermalReceiptText(ctx) {
+  const { tab = {} } = ctx;
+  const notes = notesForOutput(tab.notes);
+  const { dateStr, timeStr } = getDateTime();
+  const products = getProductRows(ctx);
+  const summary = getBillSummary(ctx);
+  const WIDTH = 46;
+  const separator = '-'.repeat(WIDTH);
+  const lines = [];
+
+  const fit = (value, width, align = 'left') => {
+    const raw = String(value ?? '');
+    const clipped = raw.length > width ? `${raw.slice(0, Math.max(0, width - 1))}…` : raw;
+    return align === 'right' ? clipped.padStart(width) : clipped.padEnd(width);
+  };
+  const addRow = (label, value) => {
+    const left = String(label);
+    const right = String(value);
+    lines.push(`${left}${' '.repeat(Math.max(1, WIDTH - left.length - right.length))}${right}`);
+  };
+
+  lines.push('ESTIMATE'.padStart(Math.floor((WIDTH + 8) / 2)));
+  lines.push(separator);
+  lines.push(`Estimate No : ${tab.invoiceNo || ''}`);
+  lines.push(`Date / Time : ${dateStr} ${timeStr}`);
+  lines.push(`Customer Name : ${tab.customerName || 'Walk-in'}`);
+  if (String(tab.customerPhone || '').trim()) lines.push(`Cust Mobile No : ${tab.customerPhone}`);
+  lines.push(separator);
+
+  if (!products.length) {
+    lines.push('(No products - balance payment)');
+  } else {
+    lines.push(`${fit('No', 3)} ${fit('MRP', 8, 'right')} ${fit('Item', 15)} ${fit('Qty', 4, 'right')} ${fit('✓', 1)} ${fit('Amount', 10, 'right')}`);
+    products.forEach((product) => {
+      lines.push(`${fit(product.no, 3)} ${fit(product.mrp, 8, 'right')} ${fit(product.name, 15)} ${fit(product.qty, 4, 'right')} ${fit(product.verified ? '✓' : '', 1)} ${fit(product.amount, 10, 'right')}`);
+    });
+  }
+
+  lines.push(separator);
+  addRow('Subtotal', fmtNum(summary.subtotal));
+  if (Number(summary.discountVal) > 0) addRow(`Discount${summary.discountNote}`, fmtNum(summary.discountVal));
+  if (Math.abs(summary.roundOff) > 0.0001) addRow('Rounded Off', `${summary.roundOff >= 0 ? '+' : '-'}${fmtNum(Math.abs(summary.roundOff))}`);
+  lines.push(separator);
+  lines.push(amountInWords(summary.billAmount));
+  lines.push(separator);
+  if (summary.returnAmount > 0) addRow('Return Amount', `- ${fmtNum(summary.returnAmount)}`);
+  addRow('Bill Amount', fmtNum(summary.billAmount));
+  addRow('Old Balance', formatDrCr(summary.oldBalance));
+  if (summary.returnCredit > 0) addRow('Return Credit', `- ${fmtNum(summary.returnCredit)}`);
+  addRow('Total Amount', fmtNum(summary.totalAmount));
+  if (summary.appliedAdvance > 0) addRow('Applied Advance', `- ${fmtNum(summary.appliedAdvance)}`);
+  lines.push(separator);
+  addRow('Paid Amount', fmtNum(summary.paidAmount));
+  if (summary.paymentMethod === 'both') {
+    addRow('  Cash', fmtNum(summary.cashAmount));
+    addRow('  UPI', fmtNum(summary.upiAmount));
+  } else if (summary.paymentMethod === 'upi') {
+    addRow('Payment Mode', 'UPI');
+  }
+  addRow('Balance Amount', formatDrCr(summary.balanceAmount));
+  if (summary.excess > 0 && summary.treatExcessAsAdvance) addRow('Extra as Advance', fmtNum(summary.excess));
+  lines.push(separator);
+  if (notes) {
+    lines.push(`Note: ${notes}`);
+  }
+  lines.push('THANK YOU. VISIT US AGAIN.');
+  lines.push(separator);
+
   return lines.join('\n');
 }
 /* --------------------------------------------------
    THERMAL PRINT HTML
 -------------------------------------------------- */
 
-export function buildPrintHtml(ctx) {
+export function buildReceiptHtml(ctx) {
   const { tab = {} } = ctx;
   const notes = notesForOutput(tab.notes);
-
-  if (!tab.savedInvoiceId) {
-    return {
-      ok: false,
-      error: 'Save the bill first, then print',
-    };
-  }
 
   const esc = escapeHtml;
 
@@ -387,6 +452,7 @@ export function buildPrintHtml(ctx) {
           <col class="col-mrp" />
           <col class="col-name" />
           <col class="col-qty" />
+          <col class="col-verified" />
           <col class="col-amount" />
         </colgroup>
 
@@ -396,6 +462,7 @@ export function buildPrintHtml(ctx) {
             <th class="right">MRP</th>
             <th class="left">Item</th>
             <th class="right">Qty</th>
+            <th class="center" title="Verified">✓</th>
             <th class="right">Amount</th>
           </tr>
         </thead>
@@ -410,11 +477,15 @@ export function buildPrintHtml(ctx) {
               </td>
 
               <td class="product-name">
-                ${esc(product.name)}${product.verified ? ' ✓' : ''}
+                ${esc(product.name)}
               </td>
 
               <td class="right numeric">
                 ${esc(product.qty)}
+              </td>
+
+              <td class="center verified">
+                ${product.verified ? '✓' : ''}
               </td>
 
               <td class="right numeric">
@@ -434,7 +505,7 @@ export function buildPrintHtml(ctx) {
   let paymentBlock = summaryRow(
     'Paid Amount',
     fmtNum(summary.paidAmount),
-    'strong'
+    'paid-amount'
   );
 
   if (summary.paymentMethod === 'both') {
@@ -488,13 +559,13 @@ export function buildPrintHtml(ctx) {
     }
 
     body {
-      width: 100%;
-      max-width: 80mm;
+      width: 72.1mm;
+      max-width: 100%;
       margin: 0 auto;
-      padding: 3mm;
+      padding: 0;
 
       font-family: Arial, Helvetica, sans-serif;
-      font-size: 12px;
+      font-size: 11.5px;
       line-height: 1.4;
 
       -webkit-print-color-adjust: exact;
@@ -522,7 +593,7 @@ export function buildPrintHtml(ctx) {
       grid-template-columns: 30mm 2mm minmax(0, 1fr);
       gap: 2px;
       margin-bottom: 3px;
-      font-size: 11px;
+      font-size: 11.5px;
     }
 
     .meta-label {
@@ -543,7 +614,7 @@ export function buildPrintHtml(ctx) {
 
     .solid-separator {
       border-top: 1px solid #000000;
-      margin: 7px 0;
+      margin: 3px 0;
     }
 
     /* Product table */
@@ -553,39 +624,68 @@ export function buildPrintHtml(ctx) {
       border-collapse: collapse;
       table-layout: fixed;
       font-size: 11px;
+      line-height: 1.2;
     }
 
     .col-no {
-      width: 6%;
+      width: 4%;
     }
 
     .col-mrp {
-      width: 16%;
+      width: 18%;
     }
 
     .col-name {
-      width: 43%;
+      width: 33%;
     }
 
     .col-qty {
-      width: 12%;
+      width: 10%;
+    }
+
+    .col-verified {
+      width: 5%;
     }
 
     .col-amount {
-      width: 23%;
+      width: 30%;
     }
 
     .products th {
-      font-size: 10px;
+      font-size: 11px;
       font-weight: 700;
-      padding: 5px 2px;
+      padding: 2px 2px;
       border-bottom: 1px solid #000000;
       text-align: left;
+      white-space: nowrap;
     }
 
     .products td {
-      padding: 5px 2px;
+      padding: 1.5px 2px;
       vertical-align: top;
+      font-weight: 600;
+    }
+
+    /* Keep a clear visual break between the MRP and item-name columns. */
+    .products th:nth-child(2),
+    .products td:nth-child(2) {
+      padding-right: 5px;
+    }
+
+    /* Keep No and MRP visually close without affecting the other columns. */
+    .products th:first-child,
+    .products td:first-child {
+      padding-right: 0;
+    }
+
+    .products th:nth-child(2),
+    .products td:nth-child(2) {
+      padding-left: 0;
+    }
+
+    .products th:nth-child(3),
+    .products td:nth-child(3) {
+      padding-left: 5px;
     }
 
     .products tr {
@@ -598,8 +698,8 @@ export function buildPrintHtml(ctx) {
     }
 
     .product-name {
-      font-weight: 500;
-      font-size: 10px;
+      font-weight: 600;
+      font-size: 11px;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -607,7 +707,7 @@ export function buildPrintHtml(ctx) {
 
     .numeric {
       font-variant-numeric: tabular-nums;
-      overflow-wrap: anywhere;
+      white-space: nowrap;
     }
 
     .products .right {
@@ -618,9 +718,17 @@ export function buildPrintHtml(ctx) {
       text-align: left;
     }
 
+    .products .center {
+      text-align: center;
+    }
+
+    .verified {
+      font-weight: 700;
+    }
+
     .empty {
       padding: 6px 0;
-      font-size: 11px;
+      font-size: 11.5px;
       font-style: italic;
     }
 
@@ -631,8 +739,10 @@ export function buildPrintHtml(ctx) {
       justify-content: space-between;
       align-items: baseline;
       gap: 8px;
-      padding: 2px 0;
-      font-size: 12px;
+      padding: 0;
+      font-size: 11.5px;
+      font-weight: 700;
+      line-height: 1.2;
     }
 
     .summary-label {
@@ -651,42 +761,42 @@ export function buildPrintHtml(ctx) {
       font-weight: 700;
     }
 
-    .bill-amount {
-      font-size: 14px;
+    .bill-amount,
+    .total-amount,
+    .paid-amount,
+    .balance-amount {
+      font-size: 15px;
       font-weight: 800;
       padding: 3px 0;
     }
 
-    .total-amount {
-      font-size: 15px;
-      font-weight: 800;
-      padding: 4px 0;
-    }
-
-    .balance-amount {
-      font-size: 15px;
-      font-weight: 800;
-      padding: 4px 0;
-    }
-
     .payment-detail {
-      font-size: 11px;
+      font-size: 11.5px;
       padding-left: 8px;
     }
 
     .amount-words {
-      font-size: 10px;
-      font-weight: 500;
-      line-height: 1.4;
-      margin-top: 5px;
+      font-size: 11.5px;
+      font-weight: 700;
+      line-height: 1.2;
+      margin-top: 2px;
       overflow-wrap: anywhere;
     }
 
     .notes {
-      font-size: 11px;
+      font-size: 11.5px;
+      font-weight: 700;
       white-space: pre-wrap;
       overflow-wrap: anywhere;
-      margin-top: 7px;
+      margin-top: 2px;
+    }
+
+    .thank-you {
+      margin: 2px 0;
+      font-size: 11.5px;
+      font-weight: 700;
+      line-height: 1.2;
+      text-align: center;
     }
 
     /* Narrow paper */
@@ -716,7 +826,7 @@ export function buildPrintHtml(ctx) {
     @media print {
       html,
       body {
-        width: 100%;
+        width: 72.1mm;
         max-width: none;
         padding: 0;
         margin: 0;
@@ -724,13 +834,13 @@ export function buildPrintHtml(ctx) {
 
       .receipt {
         width: 100%;
-        max-width: 74mm;
+        max-width: 72.1mm;
         margin: 0 auto;
       }
 
       @page {
         size: auto;
-        margin: 3mm;
+        margin: 0;
       }
     }
 
@@ -776,17 +886,19 @@ export function buildPrintHtml(ctx) {
 
     <div class="solid-separator"></div>
 
-    ${summaryRow(
-    'Bill Amount',
-    fmtNum(summary.billAmount),
-    'bill-amount'
-  )}
-
     <div class="amount-words">
       ${esc(amountInWords(summary.billAmount))}
     </div>
 
     <div class="solid-separator"></div>
+
+    ${summary.returnAmount > 0 ? summaryRow('Return Amount', `- ${fmtNum(summary.returnAmount)}`) : ''}
+
+    ${summaryRow(
+    'Bill Amount',
+    fmtNum(summary.billAmount),
+    'bill-amount'
+  )}
 
     ${summaryRow(
     'Old Balance',
@@ -795,9 +907,6 @@ export function buildPrintHtml(ctx) {
   )}
 
     ${summary.returnCredit > 0 ? summaryRow('Return Credit', `- ${fmtNum(summary.returnCredit)}`) : ''}
-    ${summary.returnAmount > 0 ? summaryRow('Return Amount', `- ${fmtNum(summary.returnAmount)}`) : ''}
-
-    <div class="solid-separator"></div>
 
     ${summaryRow(
     'Total Amount',
@@ -816,8 +925,6 @@ export function buildPrintHtml(ctx) {
     <div class="solid-separator"></div>
 
     ${paymentBlock}
-
-    <div class="solid-separator"></div>
 
     ${summaryRow(
       'Balance Amount',
@@ -843,6 +950,10 @@ export function buildPrintHtml(ctx) {
       : ''
     }
 
+    <div class="thank-you">THANK YOU. VISIT US AGAIN.</div>
+
+    <div class="solid-separator"></div>
+
   </div>
 
 </body>
@@ -852,6 +963,17 @@ export function buildPrintHtml(ctx) {
     ok: true,
     html,
   };
+}
+
+export function buildPrintHtml(ctx) {
+  if (!ctx?.tab?.savedInvoiceId) {
+    return {
+      ok: false,
+      error: 'Save the bill first, then print',
+    };
+  }
+
+  return buildReceiptHtml(ctx);
 }
 
 /* --------------------------------------------------

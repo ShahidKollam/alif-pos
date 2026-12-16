@@ -234,9 +234,9 @@ export default function Customers({ showToast }) {
       )}
 
       {modal && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40" onClick={() => setModal(null)}>
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40" role="dialog" aria-modal="true" aria-labelledby="customer-modal-title" onClick={() => setModal(null)}>
           <div className="bg-white rounded-[14px] shadow-2xl w-full max-w-md mx-4" onClick={(e) => e.stopPropagation()}>
-            <div className="flex justify-between items-center px-5 py-3 border-b"><h2 className="font-semibold">{modal === 'add' ? 'Add Customer' : 'Edit Customer'}</h2><button type="button" onClick={() => setModal(null)}><X size={16} /></button></div>
+            <div className="flex justify-between items-center px-5 py-3 border-b"><h2 id="customer-modal-title" className="font-semibold">{modal === 'add' ? 'Add Customer' : 'Edit Customer'}</h2><button type="button" onClick={() => setModal(null)}><X size={16} /></button></div>
             <div className="px-5 py-4 space-y-3 text-sm">
               <div><label className="text-xs text-slate-500">Name *</label><input className="field mt-1" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} autoFocus /></div>
               <div><label className="text-xs text-slate-500">Phone</label><input className="field mt-1" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></div>
@@ -249,17 +249,17 @@ export default function Customers({ showToast }) {
               )}
             </div>
             <div className="px-5 py-3 border-t flex justify-end gap-2">
-              <button type="button" className="btn btn-ghost" onClick={() => setModal(null)}>Cancel</button>
               <button type="button" className="btn btn-primary" disabled={saving} onClick={save}>{saving ? 'Saving…' : 'Save'}</button>
+              <button type="button" className="btn btn-ghost" onClick={() => setModal(null)}>Cancel</button>
             </div>
           </div>
         </div>
       )}
 
       {payOpen && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40" onClick={() => setPayOpen(false)}>
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40" role="dialog" aria-modal="true" aria-labelledby="payment-modal-title" onClick={() => setPayOpen(false)}>
           <div className="bg-white rounded-[14px] shadow-2xl w-full max-w-md mx-4" onClick={(e) => e.stopPropagation()}>
-            <div className="flex justify-between items-center px-5 py-3 border-b"><h2 className="font-semibold">Receive payment</h2><button type="button" onClick={() => setPayOpen(false)}><X size={16} /></button></div>
+            <div className="flex justify-between items-center px-5 py-3 border-b"><h2 id="payment-modal-title" className="font-semibold">Receive payment</h2><button type="button" onClick={() => setPayOpen(false)}><X size={16} /></button></div>
             <div className="px-5 py-4 space-y-3 text-sm">
               <div>
                 <label className="text-xs text-slate-500">Customer</label>
@@ -282,8 +282,8 @@ export default function Customers({ showToast }) {
               <div><label className="text-xs text-slate-500">Notes (optional)</label><input className="field mt-1" value={payNotes} onChange={(e) => setPayNotes(e.target.value)} /></div>
             </div>
             <div className="px-5 py-3 border-t flex justify-end gap-2">
-              <button type="button" className="btn btn-ghost" onClick={() => setPayOpen(false)}>Cancel</button>
               <button type="button" className="btn btn-primary" disabled={payBusy} onClick={submitPay}>{payBusy ? 'Saving…' : 'Save payment'}</button>
+              <button type="button" className="btn btn-ghost" onClick={() => setPayOpen(false)}>Cancel</button>
             </div>
           </div>
         </div>
