@@ -219,6 +219,10 @@ export default function App() {
       if (e.altKey && e.key.toLowerCase() === 'm') {
         e.preventDefault();
         setPage('products');
+        if (page === 'billing') {
+          window.dispatchEvent(new CustomEvent('alif:prepare-focused-product-edit'));
+          setTimeout(() => window.dispatchEvent(new CustomEvent('alif:open-focused-product-edit')), 80);
+        }
         return;
       }
       if (e.altKey && (e.key === '1' || e.code === 'Digit1' || e.code === 'Numpad1')) {

@@ -104,6 +104,18 @@ export default function Products({ showToast }) {
     return () => window.removeEventListener('alif:open-add-product', openAdd);
   }, []);
   useEffect(() => {
+    const openFocused = async () => {
+      const target = window.__alifFocusedProductEdit;
+      if (!target) return;
+      window.__alifFocusedProductEdit = null;
+      const product = target.id ? await api.products.get(target.id) : (await api.products.search(target.name || '')).find((p) => (p.name || '').trim().toLowerCase() === (target.name || '').trim().toLowerCase());
+      if (product) openEdit(product);
+      else showToast('Product not found for this bill item', 'error');
+    };
+    window.addEventListener('alif:open-focused-product-edit', openFocused);
+    return () => window.removeEventListener('alif:open-focused-product-edit', openFocused);
+  }, [showToast]);
+  useEffect(() => {
     if (!modal) return undefined;
     const closeOnEscape = (event) => {
       if (event.key === 'Escape') { event.preventDefault(); setModal(null); }
@@ -261,7 +273,7 @@ export default function Products({ showToast }) {
         </div>
       )}
       {modal && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40" role="dialog" aria-modal="true" aria-labelledby="product-modal-title" onClick={() => setModal(null)}>
+        <div className="product-modal fixed inset-0 z-40 flex items-center justify-center bg-black/40" role="dialog" aria-modal="true" aria-labelledby="product-modal-title" onClick={() => setModal(null)}>
           <div className="bg-white rounded-[14px] shadow-2xl w-full max-w-lg mx-4 overflow-hidden" onClick={(e) => e.stopPropagation()}>
             <div className="flex justify-between items-center px-5 py-3 border-b">
               <h2 id="product-modal-title" className="font-semibold">{modal === 'add' ? 'Add Product' : 'Edit Product'}</h2>

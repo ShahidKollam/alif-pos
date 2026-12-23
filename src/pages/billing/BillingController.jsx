@@ -111,6 +111,18 @@ export default function Billing({ showToast }) {
   // Bill number is assigned only by backend on successful save — never pre-generate in UI
   useEffect(() => { api.customers.list({ activeOnly: true }).then(setCustomers).catch(() => {}); }, []);
   useEffect(() => {
+    const prepare = async () => {
+      const active = document.activeElement;
+      const input = active?.matches?.('[data-billing-product-row]') ? active : null;
+      if (!input) { window.__alifFocusedProductEdit = null; return; }
+      const row = (tab.items || []).find((item) => productInputRefs.current[item.rowKey] === input);
+      if (!row) return;
+      window.__alifFocusedProductEdit = row.productId ? { id: row.productId } : { name: row.productName || '' };
+    };
+    window.addEventListener('alif:prepare-focused-product-edit', prepare);
+    return () => window.removeEventListener('alif:prepare-focused-product-edit', prepare);
+  }, [tab.items]);
+  useEffect(() => {
     if (!tab?.customerId) { setPpMap({}); return; }
     let cancelled = false;
     api.personalPrices.mapForCustomer(tab.customerId).then((m) => {
@@ -732,7 +744,7 @@ export default function Billing({ showToast }) {
       const gutter = 8;
       const viewportWidth = window.innerWidth;
       const viewportHeight = window.innerHeight;
-      const width = Math.min(rect.width, viewportWidth - gutter * 2);
+      const width = Math.min(Math.max(rect.width, 520), viewportWidth - gutter * 2);
       const left = Math.min(Math.max(gutter, rect.left), viewportWidth - width - gutter);
       const spaceBelow = viewportHeight - rect.bottom - gutter;
       const spaceAbove = rect.top - gutter;
@@ -1224,7 +1236,7 @@ export default function Billing({ showToast }) {
             <table className="pos-table">
               <thead className="sticky top-0 z-10"><tr>
                 <th className="text-center" style={{ width: 36 }}>#</th>
-                <th>Product</th>
+                <th style={{ width: 240, minWidth: 180 }}>Product</th>
                 <th className="text-center" style={{ width: 64 }}>Unit</th>
                 <th className="text-center" style={{ width: 72 }}>Qty</th>
                 <th className="text-center" style={{ width: 36 }} title="Verified">✓</th>

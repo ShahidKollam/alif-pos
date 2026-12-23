@@ -32,6 +32,7 @@ export default function Ledger({ showToast }) {
   const tableBodyRef = useRef(null);
   const editingRef = useRef(null);
   const ledgerRootRef = useRef(null);
+  const custListRef = useRef(null);
 
   useEffect(() => {
     const id = requestAnimationFrame(() => {
@@ -88,6 +89,11 @@ export default function Ledger({ showToast }) {
       return (c.name || '').toLowerCase().includes(q) || (c.phone || '').toLowerCase().includes(q);
     })
     .slice(0, 20);
+
+  useEffect(() => {
+    if (!showCustList) return;
+    custListRef.current?.querySelector(`[data-ledger-customer-index="${custHighlight}"]`)?.scrollIntoView({ block: 'nearest' });
+  }, [showCustList, custHighlight]);
 
   const filteredEntries = useMemo(
     () => entries.filter((e) => isInRange(e.entryDate || e.createdAt || e.date, fromDate || '', toDate || '')),
@@ -166,6 +172,7 @@ export default function Ledger({ showToast }) {
             placeholder="Search customer…"
             value={customerQuery}
             onChange={(e) => {
+              editingRef.current = e.currentTarget;
               setCustomerQuery(e.target.value);
               setCustomerId('');
               setCustomer(null);
@@ -181,6 +188,12 @@ export default function Ledger({ showToast }) {
                   e.preventDefault();
                   e.currentTarget.closest('.customer-ledger')?.querySelector('[data-ledger-date] .date-preset-btn')?.focus();
                 }
+                return;
+              }
+              if (e.key === 'Enter' && !showCustList) {
+                e.preventDefault();
+                setShowCustList(true);
+                setCustHighlight(0);
                 return;
               }
               if (!showCustList && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
@@ -209,13 +222,14 @@ export default function Ledger({ showToast }) {
             }}
           />
           {showCustList && (
-            <div className="absolute left-0 right-0 top-full mt-1 z-50 bg-white border border-slate-200 rounded-xl shadow-xl max-h-56 overflow-auto">
+            <div ref={custListRef} className="absolute left-0 right-0 top-full mt-1 z-50 bg-white border border-slate-200 rounded-xl shadow-xl max-h-56 overflow-auto">
               {matches.length === 0 ? (
                 <div className="px-3 py-2 text-xs text-slate-500">No customers match</div>
               ) : (
                 matches.map((c, i) => (
                   <button
                     key={c.id}
+                    data-ledger-customer-index={i}
                     type="button"
                     className={`w-full text-left px-3 py-2 text-sm border-b border-slate-50 last:border-0 ${
                       i === custHighlight ? 'bg-blue-100' : 'hover:bg-blue-50'

@@ -13,7 +13,7 @@ export default function BillingItemsTable({
     <div ref={tableWrapRef} className="pos-table-wrap flex-1 min-h-0 overflow-auto mb-2 relative">
       <table className="pos-table">
         <thead className="sticky top-0 z-10"><tr>
-          <th className="text-center" style={{ width: 36 }}>#</th><th>Product</th><th style={{ width: 100 }}>Category</th><th className="text-center" style={{ width: 72 }}>Qty</th><th className="text-center" style={{ width: 36 }} title="Verified">✓</th><th className="text-right num" style={{ width: 100 }}>Rate (₹)</th><th className="text-right num" style={{ width: 110 }}>Amount (₹)</th><th className="text-center" style={{ width: 40 }}></th>
+          <th className="text-center" style={{ width: 36 }}>#</th><th style={{ width: 240, minWidth: 180 }}>Product</th><th style={{ width: 100 }}>Category</th><th className="text-center" style={{ width: 72 }}>Qty</th><th className="text-center" style={{ width: 36 }} title="Verified">✓</th><th className="text-right num" style={{ width: 100 }}>Rate (₹)</th><th className="text-right num" style={{ width: 110 }}>Amount (₹)</th><th className="text-center" style={{ width: 40 }}></th>
         </tr></thead>
         <tbody>{tab.items.map((row, idx) => {
           const isActive = activeRowKey === row.rowKey && showSug && (rowQuery || '').trim().length > 0;

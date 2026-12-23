@@ -215,7 +215,7 @@ export default function InlineReturnTable({ items, billMode, onPick, onChange, o
     const gutter = 8;
     const viewportWidth = window.innerWidth;
     const viewportHeight = window.innerHeight;
-    const width = Math.min(rect.width, viewportWidth - gutter * 2);
+    const width = Math.min(Math.max(rect.width, 520), viewportWidth - gutter * 2);
     const left = Math.min(Math.max(gutter, rect.left), viewportWidth - width - gutter);
     const spaceBelow = viewportHeight - rect.bottom - gutter;
     const spaceAbove = rect.top - gutter;
@@ -235,7 +235,7 @@ export default function InlineReturnTable({ items, billMode, onPick, onChange, o
   }
 
   return <section className="return-items-table shrink-0 mb-2 overflow-visible rounded-lg border border-red-300 bg-red-50 shadow-sm ring-1 ring-red-100">
-    <table className="pos-table bg-transparent"><thead><tr className="bg-rose-100 text-black [&_th]:border-rose-300 [&_th]:text-black"><th>#</th><th>Product</th><th className="text-center">Qty</th><th className="text-right">Rate (₹)</th><th className="text-right">Amount (₹)</th><th /></tr></thead>
+    <table className="pos-table bg-transparent"><thead><tr className="bg-rose-100 text-black [&_th]:border-rose-300 [&_th]:text-black"><th>#</th><th style={{ width: 240, minWidth: 180 }}>Product</th><th className="text-center">Qty</th><th className="text-right">Rate (₹)</th><th className="text-right">Amount (₹)</th><th /></tr></thead>
       <tbody>{items.map((row, index) => <tr key={row.rowKey}>
         <td className="text-center text-slate-500">{row.productId ? index + 1 : '·'}</td>
         <td className="relative"><input ref={(el) => { inputEls.current[row.rowKey] = el; if (index === 0 && inputRef) inputRef.current = el; }} className="w-full bg-transparent border-0 outline-none font-bold text-[13px] py-0.5" value={activeKey === row.rowKey ? query : (row.productName || '')} placeholder="Search product to return…" onFocus={(e) => { e.target.select(); setActiveKey(null); openSearch(row); }} onBlur={() => setTimeout(() => setActiveKey(null), 160)} onChange={(e) => { const value = e.target.value; setActiveKey(row.rowKey); setQuery(value); onChange(row.rowKey, { productName: value, productId: null }); }} onKeyDown={(e) => keyDown(e, row, index)} />
