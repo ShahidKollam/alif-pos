@@ -23,6 +23,33 @@ npm run electron:dev
 | `npm run build` | Production React build |
 | `npm run electron:build` | Windows NSIS installer |
 
+### Release versioning
+
+From the repository root, run the command for the type of release:
+
+```bash
+# Bug fixes / small changes: 2.4.15 → 2.4.16
+npm version patch
+
+# New backwards-compatible features: 2.4.15 → 2.5.0
+npm version minor
+
+# Breaking changes: 2.4.15 → 3.0.0
+npm version major
+```
+
+`npm version` updates `package.json` and `package-lock.json`, creates a Git
+commit, and creates a matching version tag. Build the installer and push the
+release commit and tag with:
+
+```bash
+npm run electron:build
+git push origin main --follow-tags
+```
+
+The installer is created in `dist-installer/` as
+`Alif_POS_v<version>_Setup.exe`.
+
 ## Production install (client)
 
 1. Build: `npm run electron:build`
