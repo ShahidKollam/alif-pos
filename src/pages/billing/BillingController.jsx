@@ -51,6 +51,7 @@ export default function Billing({ showToast }) {
   const [custHighlight, setCustHighlight] = useState(0);
   const [ppMap, setPpMap] = useState({});
   const [previewOpen, setPreviewOpen] = useState(false);
+  const previewButtonRef = useRef(null);
   const [calcOpen, setCalcOpen] = useState(false);
   const [calcRowKey, setCalcRowKey] = useState(null);
   const [postSavePrint, setPostSavePrint] = useState(null);
@@ -190,8 +191,8 @@ export default function Billing({ showToast }) {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 't') { e.preventDefault(); addTab(); }
       if (e.key === 'F7' && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault();
-        if (filledItems.length) setPreviewOpen(true);
-        else showToast('Add at least one product to preview the bill', 'error');
+        if (filledItems.length || (tab.customerId && oldBalance > 0)) setPreviewOpen(true);
+        else showToast('Add a product or select a customer with an old balance', 'error');
       }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); window.dispatchEvent(new CustomEvent('alif:save-bill')); }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'w') {
@@ -289,14 +290,14 @@ export default function Billing({ showToast }) {
     });
   }
 
-  function selectCustomer(c) {
+  function selectCustomer(c, moveFocus = true) {
     if (!c) {
       updateTab(tab.id, { customerId: null, customerName: '', customerQuery: '', customerPhone: '', customerOutstanding: 0, customerAdvance: 0 });
-      setTimeout(() => wrRef.current?.focus(), 40);
+      if (moveFocus) setTimeout(() => wrRef.current?.focus(), 40);
       return;
     }
     updateTab(tab.id, { customerId: c.id, customerName: c.name, customerQuery: c.name, customerPhone: c.phone || '', customerOutstanding: c.outstanding || 0, customerAdvance: c.advance || 0 });
-    setTimeout(() => wrRef.current?.focus(), 40);
+    if (moveFocus) setTimeout(() => wrRef.current?.focus(), 40);
   }
 
   async function loadInvoiceIntoTab(inv, preferTabId) {
@@ -308,7 +309,7 @@ export default function Billing({ showToast }) {
       wholesalePrice: it.wholesalePrice || 0, retailPrice: it.retailPrice || 0, mrp: it.mrp || 0, quantity: it.quantity,
       rateOverride: it.unitPrice != null ? String(it.unitPrice) : '', verified: !!it.verified, hasPersonalPrice: false
     }));
-    items.push(emptyRow());
+    items.push(...Array.from({ length: 15 }, () => emptyRow()));
     const returnItems = (inv.returnItems || []).map((it) => ({ rowKey: nextRowKey(), productId: it.productId, productName: it.productName || '', quantity: it.quantity, wholesalePrice: 0, retailPrice: 0, rateOverride: it.unitPrice != null ? String(it.unitPrice) : '', verified: false, hasPersonalPrice: false }));
     returnItems.push({ ...emptyRow(), quantity: 0 });
     let phone = '';
@@ -441,7 +442,10 @@ export default function Billing({ showToast }) {
     finally { setAddCustSaving(false); }
   }
 
-  function setItems(items) { updateTab(tab.id, { items }); }
+  function setItems(items) {
+    const emptyCount = items.filter((item) => !item.productId).length;
+    updateTab(tab.id, { items: emptyCount >= 15 ? items : [...items, ...Array.from({ length: 15 - emptyCount }, () => emptyRow())] });
+  }
   function updateRow(rowKey, patch) {
     const items = tab.items.map((r) => (r.rowKey === rowKey ? { ...r, ...patch } : r));
     const hasEmpty = items.some((r) => !r.productId);
@@ -475,6 +479,13 @@ export default function Billing({ showToast }) {
     let items = tab.items.filter((r) => r.rowKey !== rowKey);
     if (!items.length || items.every((r) => r.productId)) items = [...items, emptyRow()];
     setItems(items);
+  }
+
+  function cancelDuplicateItem() {
+    const pending = duplicateItemPrompt;
+    duplicateItemPromptRef.current = null;
+    setDuplicateItemPrompt(null);
+    if (pending?.rowKey) requestAnimationFrame(() => productInputRefs.current[pending.rowKey]?.focus());
   }
 
   function discardInvalidProductRow(rowKey, focusNewRow = false) {
@@ -530,14 +541,22 @@ export default function Billing({ showToast }) {
 
   useEffect(() => {
     if (!tab || tab.amountEdited) return;
-    const amountDueAfterAdvance = Math.max(0, totalAmount - appliedAdvance);
-    const next = amountDueAfterAdvance > 0 ? String(amountDueAfterAdvance) : '';
-    if (String(tab.amountReceived ?? '') !== next) updateTab(tab.id, { amountReceived: next });
-  }, [totalAmount, appliedAdvance, tab?.id, tab?.amountEdited]);
+    const amountDueAfterAdvance = roundMoney(Math.max(0, totalAmount - appliedAdvance));
+    const next = amountDueAfterAdvance > 0 || tab.applyAdvance ? String(amountDueAfterAdvance) : '';
+    if (tab.payMethod === 'both') {
+      const upiAmount = roundMoney(Math.min(Math.max(0, Number(tab.upiAmount) || 0), amountDueAfterAdvance));
+      const cashAmount = roundMoney(amountDueAfterAdvance - upiAmount);
+      if (String(tab.amountReceived ?? '') !== next || Number(tab.cashAmount) !== cashAmount || Number(tab.upiAmount) !== upiAmount) {
+        updateTab(tab.id, { amountReceived: next, cashAmount: String(cashAmount), upiAmount: String(upiAmount) });
+      }
+    } else if (String(tab.amountReceived ?? '') !== next) {
+      updateTab(tab.id, { amountReceived: next });
+    }
+  }, [totalAmount, appliedAdvance, tab?.id, tab?.amountEdited, tab?.applyAdvance, tab?.payMethod, tab?.amountReceived, tab?.cashAmount, tab?.upiAmount]);
 
   async function saveBill() {
-    const isBalancePayment = !filledItems.length && !!tab.customerId && oldBalance > 0 && received > 0;
-    if (!filledItems.length && !isBalancePayment) { showToast('Add a product, or enter a payment for the customer balance', 'error'); return; }
+    const isBalanceOnlyBill = !filledItems.length && !!tab.customerId && oldBalance > 0;
+    if (!filledItems.length && !isBalanceOnlyBill) { showToast('Add a product, or select a customer with an old balance', 'error'); return; }
     if (saving || postSavePrint) return;
     setSaving(true);
     try {
@@ -599,17 +618,21 @@ export default function Billing({ showToast }) {
     finally { setSaving(false); }
   }
 
-  async function resolvePostSavePrint(shouldPrint) {
+  async function resolvePostSavePrint(action) {
     const prompt = postSavePrint;
     if (!prompt || postSavePrintBusy) return;
     setPostSavePrintBusy(true);
     try {
-      if (shouldPrint) {
+      if (action === 'print') {
         const printResult = await printBillHtml(
           prompt.printContext,
           (html) => api.printHtml(html, { silent: true })
         );
         if (printResult?.ok === false) showToast(printResult.error || 'Print failed', 'error');
+      }
+      if (action === 'whatsapp') {
+        await shareWhatsAppContext(prompt.printContext);
+        return;
       }
       replaceSavedTabWithNewBill(prompt.tabId);
       setPostSavePrint(null);
@@ -640,10 +663,6 @@ export default function Billing({ showToast }) {
     };
   }
 
-  function buildWhatsAppText() {
-    return buildBillText(billPrintCtx());
-  }
-
   function normalizeWhatsAppPhone(raw) {
     let d = String(raw || '').replace(/\D/g, '');
     if (!d) return '';
@@ -668,27 +687,28 @@ export default function Billing({ showToast }) {
     }
   }
 
-  async function shareWhatsApp() {
-    if (!filledItems.length) { showToast('Add items before sharing', 'error'); return; }
-    if (!tab.savedInvoiceId) { showToast('Save the bill first, then share on WhatsApp', 'error'); return; }
+  async function shareWhatsAppContext(ctx) {
+    const isBalanceOnlyBill = !ctx.filledItems.length && !!ctx.tab.customerId && Number(ctx.oldBalance) > 0;
+    if (!ctx.filledItems.length && !isBalanceOnlyBill) { showToast('Add items or select a customer with an old balance', 'error'); return; }
+    if (!ctx.tab.savedInvoiceId) { showToast('Save the bill first, then share on WhatsApp', 'error'); return; }
 
-    let phoneRaw = tab.customerPhone || '';
-    if (!phoneRaw && tab.customerId) {
-      const fromList = customers.find((c) => Number(c.id) === Number(tab.customerId));
+    let phoneRaw = ctx.tab.customerPhone || '';
+    if (!phoneRaw && ctx.tab.customerId) {
+      const fromList = customers.find((c) => Number(c.id) === Number(ctx.tab.customerId));
       if (fromList?.phone) phoneRaw = fromList.phone;
       else {
         try {
-          const c = await api.customers.get(tab.customerId);
+          const c = await api.customers.get(ctx.tab.customerId);
           if (c?.phone) {
             phoneRaw = c.phone;
-            updateTab(tab.id, { customerPhone: c.phone });
+            updateTab(ctx.tab.id, { customerPhone: c.phone });
           }
         } catch (_) {}
       }
     }
 
     const phone = normalizeWhatsAppPhone(phoneRaw);
-    const text = encodeURIComponent(buildWhatsAppText());
+    const text = encodeURIComponent(buildBillText(ctx));
     const url = phone
       ? `https://wa.me/${phone}?text=${text}`
       : `https://wa.me/?text=${text}`;
@@ -698,6 +718,10 @@ export default function Billing({ showToast }) {
     } catch {
       window.open(url, '_blank');
     }
+  }
+
+  function shareWhatsApp() {
+    return shareWhatsAppContext(billPrintCtx());
   }
 
   function placeDropdown(rowKey) {
@@ -735,15 +759,32 @@ export default function Billing({ showToast }) {
     if (idx < 0 || idx >= items.length) return;
     const row = items[idx];
     const key = row.rowKey;
-    if (kind === 'product') productInputRefs.current[key]?.focus();
+    let control = null;
+    if (kind === 'product') control = productInputRefs.current[key];
     else if (kind === 'qty') {
-      qtyInputRefs.current[key]?.focus();
-      qtyInputRefs.current[key]?.select?.();
-    } else if (kind === 'verify') verifyRefs.current[key]?.focus();
+      control = qtyInputRefs.current[key];
+    } else if (kind === 'verify') control = verifyRefs.current[key];
     else if (kind === 'rate') {
-      rateInputRefs.current[key]?.focus();
-      rateInputRefs.current[key]?.select?.();
+      control = rateInputRefs.current[key];
     }
+    if (!control) return;
+    control.focus();
+    control.select?.();
+    requestAnimationFrame(() => {
+      const viewport = tableWrapRef.current;
+      if (!viewport) return;
+      const header = viewport.querySelector('thead');
+      const viewportRect = viewport.getBoundingClientRect();
+      const controlRect = control.getBoundingClientRect();
+      const headerHeight = header?.getBoundingClientRect().height || 0;
+      const visibleTop = viewportRect.top + headerHeight + 2;
+      const visibleBottom = viewportRect.bottom - 2;
+      if (controlRect.top < visibleTop) {
+        viewport.scrollTop -= visibleTop - controlRect.top;
+      } else if (controlRect.bottom > visibleBottom) {
+        viewport.scrollTop += controlRect.bottom - visibleBottom;
+      }
+    });
   }
 
   function focusReturnSection() {
@@ -783,17 +824,14 @@ export default function Billing({ showToast }) {
   function onProductKey(e, row, idx) {
     const list = suggestionsRef.current || [];
     const selectable = () => list.map((p, i) => ({ p, i }));
-    if (showSug && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+    if (showSug && (e.key === 'ArrowDown' || e.key === 'ArrowUp') && list.length > 0) {
+      const opts = selectable();
       if (e.key === 'ArrowDown') {
         e.preventDefault();
-        const opts = selectable();
-        if (!opts.length) return;
         setShowSug(true);
         setHighlight((h) => (opts.find(({ i }) => i > h) || opts[opts.length - 1]).i);
       } else {
         e.preventDefault();
-        const opts = selectable();
-        if (!opts.length) return;
         setShowSug(true);
         setHighlight((h) => ([...opts].reverse().find(({ i }) => i < h) || opts[0]).i);
       }
@@ -843,13 +881,15 @@ export default function Billing({ showToast }) {
   function onQtyKey(e, row, idx) {
     if (blockNumberSpin(e)) {
       if (e.key === 'ArrowDown') {
-        const next = (tab.items || []).findIndex((item, itemIndex) => itemIndex > idx && item.productId);
-        if (next >= 0) focusCell('qty', next);
+        const next = idx + 1;
+        if (next < (tab.items || []).length && tab.items[next].productId) focusCell('qty', next);
+        else if (next < (tab.items || []).length) focusCell('product', next);
         else focusReturnSection();
       }
       else if (e.key === 'ArrowUp') {
         if (idx <= 0) customerInputRef.current?.focus();
-        else focusCell('qty', idx - 1);
+        else if (tab.items[idx - 1]?.productId) focusCell('qty', idx - 1);
+        else focusCell('product', idx - 1);
       }
       return;
     }
@@ -921,13 +961,15 @@ export default function Billing({ showToast }) {
   function onRateKey(e, row, idx) {
     if (blockNumberSpin(e)) {
       if (e.key === 'ArrowDown') {
-        const next = (tab.items || []).findIndex((item, itemIndex) => itemIndex > idx && item.productId);
-        if (next >= 0) focusCell('rate', next);
+        const next = idx + 1;
+        if (next < (tab.items || []).length && tab.items[next].productId) focusCell('rate', next);
+        else if (next < (tab.items || []).length) focusCell('product', next);
         else focusReturnSection();
       }
       else if (e.key === 'ArrowUp') {
         if (idx <= 0) customerInputRef.current?.focus();
-        else focusCell('rate', idx - 1);
+        else if (tab.items[idx - 1]?.productId) focusCell('rate', idx - 1);
+        else focusCell('product', idx - 1);
       }
       return;
     }
@@ -1069,7 +1111,19 @@ export default function Billing({ showToast }) {
               <div className="relative">
                 <input ref={customerInputRef} data-billing-customer-search type="text" readOnly={savedBillHeaderLocked} className="field bg-white pr-9" placeholder="Search name or phone…"
                   value={tab.customerQuery != null ? tab.customerQuery : tab.customerName || ''}
-                  onChange={(e) => { if (savedBillHeaderLocked) { setLockedEditField('Customer details'); return; } const query = e.target.value; updateTab(tab.id, { customerQuery: query, customerId: null, customerName: '', customerPhone: '', customerOutstanding: 0, customerAdvance: 0 }); setShowCust(query.trim().length > 0); setCustHighlight(0); }}
+                  onChange={(e) => {
+                    if (savedBillHeaderLocked) { setLockedEditField('Customer details'); return; }
+                    const query = e.target.value;
+                    const exactMatches = customers.filter((customer) => (customer.name || '').trim().toLowerCase() === query.trim().toLowerCase());
+                    if (query.trim() && exactMatches.length === 1) {
+                      selectCustomer(exactMatches[0], false);
+                      setShowCust(false);
+                    } else {
+                      updateTab(tab.id, { customerQuery: query, customerId: null, customerName: '', customerPhone: '', customerOutstanding: 0, customerAdvance: 0 });
+                      setShowCust(query.trim().length > 0);
+                    }
+                    setCustHighlight(0);
+                  }}
                   onFocus={(e) => e.target.select()} onBlur={() => setTimeout(() => setShowCust(false), 180)}
                   onKeyDown={(e) => {
                     if (savedBillHeaderLocked && (e.key.length === 1 || e.key === 'Backspace' || e.key === 'Delete')) { e.preventDefault(); setLockedEditField('Customer details'); return; }
@@ -1186,12 +1240,12 @@ export default function Billing({ showToast }) {
                     <tr key={row.rowKey}>
                       <td className="text-center text-black font-bold">{serial}</td>
                       <td className="relative">
-                        <input ref={(el) => { if (el) productInputRefs.current[row.rowKey] = el; }}
+                        <input data-billing-product-row ref={(el) => { if (el) productInputRefs.current[row.rowKey] = el; }}
                           className="w-full bg-transparent border-0 outline-none font-bold text-black text-[13.5px] py-0.5 px-0"
                           value={activeRowKey === row.rowKey && showSug ? rowQuery : row.productName || ''}
                           onChange={(e) => { const v = e.target.value; setActiveRowKey(row.rowKey); setRowQuery(v); setShowSug(v.trim().length > 0); placeDropdown(row.rowKey); if (v.trim().length > 0) window.dispatchEvent(new CustomEvent('alif:collapse-sidebar')); if (row.productId) updateRow(row.rowKey, { productId: null, productName: v, unit: null, stock: null }); else updateRow(row.rowKey, { productName: v }); }}
                           onFocus={(e) => { e.target.select(); setActiveRowKey(row.rowKey); setRowQuery(row.productName || ''); setShowSug(false); setSuggestions([]); }}
-                          onBlur={() => setTimeout(() => { setShowSug(false); if (!row.productId && !duplicateItemPromptRef.current) discardInvalidProductRow(row.rowKey); }, 160)}
+                          onBlur={() => setTimeout(() => { setShowSug(false); if (!row.productId && row.productName.trim() && !duplicateItemPromptRef.current) discardInvalidProductRow(row.rowKey); }, 160)}
                           onKeyDown={(e) => onProductKey(e, row, idx)} />
                         {isActive && dropdownPosition && createPortal(
                           <div ref={listBoxRef} role="listbox" className="fixed z-[9999] overflow-y-auto rounded-lg border-2 border-[#1a1a1a] bg-white shadow-xl" style={dropdownPosition}>
@@ -1275,7 +1329,7 @@ export default function Billing({ showToast }) {
           open={!!duplicateItemPrompt}
           productName={duplicateItemPrompt?.product?.name || ''}
           onConfirm={() => { const pending = duplicateItemPrompt; duplicateItemPromptRef.current = null; setDuplicateItemPrompt(null); if (pending) applyProductToRow(pending.rowKey, pending.product, true); }}
-          onCancel={() => { duplicateItemPromptRef.current = null; setDuplicateItemPrompt(null); }}
+          onCancel={cancelDuplicateItem}
         />
         <EditLockedDialog open={!!lockedEditField} field={lockedEditField} onClose={closeLockedEdit} />
 
@@ -1295,12 +1349,13 @@ export default function Billing({ showToast }) {
             returnCredit={returnCredit}
             returnAmount={returnAmount}
             saving={saving}
-            hasItems={filledItems.length > 0 || (!!tab.customerId && oldBalance > 0 && received > 0)}
+            hasItems={filledItems.length > 0 || (!!tab.customerId && oldBalance > 0)}
             onUpdateTab={(patch) => updateTab(tab.id, patch)}
             onSave={saveBill}
             onWhatsApp={shareWhatsApp}
             onPrint={printBill}
             onPreview={() => setPreviewOpen(true)}
+            previewButtonRef={previewButtonRef}
             onLockedEdit={(field, source) => { lockedEditReturnRef.current = source || null; setLockedEditField(field); }}
           />
       </div>
@@ -1308,7 +1363,10 @@ export default function Billing({ showToast }) {
       <BillPreviewModal
         open={previewOpen}
         ctx={billPrintCtx()}
-        onClose={() => setPreviewOpen(false)}
+        onClose={() => {
+          setPreviewOpen(false);
+          requestAnimationFrame(() => previewButtonRef.current?.focus());
+        }}
         onSave={saveBill}
         onPrint={() => { setPreviewOpen(false); printBill(); }}
         onWhatsApp={() => { setPreviewOpen(false); shareWhatsApp(); }}
@@ -1330,8 +1388,9 @@ export default function Billing({ showToast }) {
         invoiceNumber={postSavePrint?.invoiceNumber || ''}
         updated={!!postSavePrint?.updated}
         busy={postSavePrintBusy}
-        onPrint={() => resolvePostSavePrint(true)}
-        onSkip={() => resolvePostSavePrint(false)}
+        onPrint={() => resolvePostSavePrint('print')}
+        onWhatsApp={() => resolvePostSavePrint('whatsapp')}
+        onSkip={() => resolvePostSavePrint('close')}
       />
 
       <RateCalculatorModal

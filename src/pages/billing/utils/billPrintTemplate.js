@@ -12,6 +12,13 @@ function fmtNum(n) {
   }).format(Number(n) || 0);
 }
 
+function formatSummaryColumns(label, value, width, labelWidth) {
+  const left = `${String(label)} :`;
+  const right = String(value);
+  const visibleLabelLength = left.startsWith('*') && left.endsWith('*') ? left.length - 2 : left.length;
+  return `  ${left}${' '.repeat(Math.max(0, labelWidth - visibleLabelLength))}${right.padStart(width - labelWidth - 6)}`;
+}
+
 function notesForOutput(notes) {
   return String(notes || '')
     .split(/\r?\n/)
@@ -200,12 +207,18 @@ export function buildWhatsAppText(ctx) {
   const { dateStr, timeStr } = getDateTime();
   const products = getProductRows(ctx);
   const summary = getBillSummary(ctx);
+  const words = amountInWords(summary.billAmount);
 
   const WIDTH = 40;
   const separator = '-'.repeat(WIDTH);
   const lines = [];
+  let inSummary = false;
 
   function addRow(label, value) {
+    if (inSummary) {
+      lines.push(formatSummaryColumns(label, value, WIDTH, 22));
+      return;
+    }
     const left = String(label);
     const right = String(value);
 
@@ -248,6 +261,7 @@ export function buildWhatsAppText(ctx) {
   lines.push(separator);
 
   // Bill summary
+  inSummary = true;
   addRow('Subtotal', fmtNum(summary.subtotal));
 
   if (Number(summary.discountVal) > 0) addRow(`Discount${summary.discountNote}`, fmtNum(summary.discountVal));
@@ -256,7 +270,7 @@ export function buildWhatsAppText(ctx) {
 
   lines.push(separator);
 
-  lines.push(amountInWords(summary.billAmount));
+  lines.push(words);
 
   lines.push(separator);
 
@@ -269,7 +283,7 @@ export function buildWhatsAppText(ctx) {
 
   // Customer account summary
   addRow(
-    'Old Balance',
+    '*Old Balance*',
     formatDrCr(summary.oldBalance)
   );
 
@@ -349,9 +363,7 @@ export function buildThermalReceiptText(ctx) {
     return align === 'right' ? clipped.padStart(width) : clipped.padEnd(width);
   };
   const addRow = (label, value) => {
-    const left = String(label);
-    const right = String(value);
-    lines.push(`${left}${' '.repeat(Math.max(1, WIDTH - left.length - right.length))}${right}`);
+    lines.push(formatSummaryColumns(label, value, WIDTH, 26));
   };
 
   lines.push('ESTIMATE'.padStart(Math.floor((WIDTH + 8) / 2)));
@@ -416,12 +428,14 @@ export function buildReceiptHtml(ctx) {
   const { dateStr, timeStr } = getDateTime();
   const products = getProductRows(ctx);
   const summary = getBillSummary(ctx);
+  const words = amountInWords(summary.billAmount);
+  const wordsFontSize = Math.max(7, Math.min(10, 400 / Math.max(words.length, 1)));
 
   function summaryRow(label, value, className = '') {
     return `
       <div class="summary-row ${className}">
         <span class="summary-label">
-          ${esc(label)}
+          ${esc(label)} :
         </span>
         <span class="summary-value">
           ${esc(value)}
@@ -628,7 +642,7 @@ export function buildReceiptHtml(ctx) {
     }
 
     .col-no {
-      width: 4%;
+      width: 6%;
     }
 
     .col-mrp {
@@ -636,7 +650,7 @@ export function buildReceiptHtml(ctx) {
     }
 
     .col-name {
-      width: 33%;
+      width: 31%;
     }
 
     .col-qty {
@@ -644,11 +658,11 @@ export function buildReceiptHtml(ctx) {
     }
 
     .col-verified {
-      width: 5%;
+      width: 7%;
     }
 
     .col-amount {
-      width: 30%;
+      width: 29%;
     }
 
     .products th {
@@ -664,6 +678,17 @@ export function buildReceiptHtml(ctx) {
       padding: 1.5px 2px;
       vertical-align: top;
       font-weight: 600;
+    }
+
+    .products td:last-child,
+    .products th:last-child {
+      overflow: hidden;
+      white-space: nowrap;
+    }
+
+    .products td:last-child {
+      font-size: 10px;
+      letter-spacing: -0.1px;
     }
 
     /* Keep a clear visual break between the MRP and item-name columns. */
@@ -735,13 +760,16 @@ export function buildReceiptHtml(ctx) {
     /* Bill summary */
 
     .summary-row {
-      display: flex;
-      justify-content: space-between;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr);
       align-items: baseline;
-      gap: 8px;
+      column-gap: 4px;
+      width: 100%;
+      max-width: none;
+      margin: 0;
       padding: 0;
-      font-size: 11.5px;
-      font-weight: 700;
+      font-size: 15px;
+      font-weight: 800;
       line-height: 1.2;
     }
 
@@ -752,13 +780,14 @@ export function buildReceiptHtml(ctx) {
 
     .summary-value {
       text-align: right;
+      padding-right: 4mm;
       font-variant-numeric: tabular-nums;
       overflow-wrap: anywhere;
-      max-width: 55%;
+      min-width: 0;
     }
 
     .strong {
-      font-weight: 700;
+      font-weight: 900;
     }
 
     .bill-amount,
@@ -770,17 +799,29 @@ export function buildReceiptHtml(ctx) {
       padding: 3px 0;
     }
 
-    .payment-detail {
+    .subtotal {
       font-size: 11.5px;
-      padding-left: 8px;
+      font-weight: 400;
+    }
+
+    .roundoff {
+      font-size: 11.5px;
+      font-weight: 400;
+    }
+
+    .payment-detail {
+      font-size: 15px;
     }
 
     .amount-words {
-      font-size: 11.5px;
-      font-weight: 700;
+      font-size: 10px;
+      font-weight: 400;
       line-height: 1.2;
       margin-top: 2px;
-      overflow-wrap: anywhere;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: clip;
+      text-align: left;
     }
 
     .notes {
@@ -817,7 +858,11 @@ export function buildReceiptHtml(ctx) {
       }
 
       .summary-row {
-        font-size: 11px;
+        font-size: 12px;
+      }
+
+      .payment-detail {
+        font-size: 12px;
       }
     }
 
@@ -875,19 +920,16 @@ export function buildReceiptHtml(ctx) {
 
     <div class="separator"></div>
 
-    ${summaryRow(
-    'Subtotal',
-    fmtNum(summary.subtotal)
-  )}
+    ${summaryRow('Subtotal', fmtNum(summary.subtotal), 'subtotal')}
 
     ${Number(summary.discountVal) > 0 ? summaryRow(`Discount${summary.discountNote}`, fmtNum(summary.discountVal)) : ''}
 
-    ${Math.abs(Number(summary.roundOff) || 0) > 0.0001 ? summaryRow('Rounded Off', `${summary.roundOff >= 0 ? '+' : '-'}${fmtNum(Math.abs(summary.roundOff))}`) : ''}
+    ${Math.abs(Number(summary.roundOff) || 0) > 0.0001 ? summaryRow('Rounded Off', `${summary.roundOff >= 0 ? '+' : '-'}${fmtNum(Math.abs(summary.roundOff))}`, 'roundoff') : ''}
 
     <div class="solid-separator"></div>
 
-    <div class="amount-words">
-      ${esc(amountInWords(summary.billAmount))}
+    <div class="amount-words" style="font-size: ${wordsFontSize}px">
+      ${esc(words)}
     </div>
 
     <div class="solid-separator"></div>

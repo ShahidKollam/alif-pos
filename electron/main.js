@@ -44,7 +44,7 @@ function createWindow() {
     }
   });
 
-  if (isDev) mainWindow.loadURL('http://localhost:5173');
+  if (isDev) mainWindow.loadURL('http://localhost:4500');
   else mainWindow.loadFile(path.join(__dirname, '../dist/index.html'));
 
   mainWindow.maximize();
@@ -54,7 +54,7 @@ function createWindow() {
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   mainWindow.webContents.on('will-navigate', (e, url) => {
     const allowed = isDev
-      ? url.startsWith('http://localhost:5173')
+      ? url.startsWith('http://localhost:4500')
       : url.startsWith('file://');
     if (!allowed) e.preventDefault();
   });

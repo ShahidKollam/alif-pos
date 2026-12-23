@@ -10,6 +10,6 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   base: './',
   resolve: { alias: { '@': path.resolve(__dirname, './src') } },
-  server: { port: 5173, strictPort: true },
+  server: { port: 4500, strictPort: true },
   build: { outDir: 'dist', emptyOutDir: true }
 });

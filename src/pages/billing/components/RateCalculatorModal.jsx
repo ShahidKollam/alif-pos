@@ -17,6 +17,7 @@ export default function RateCalculatorModal({
   const [op, setOp] = useState(null);
   const [fresh, setFresh] = useState(true);
   const keyRefs = useRef([]);
+  const actionRefs = useRef([]);
 
   useEffect(() => {
     if (!open) return;
@@ -131,6 +132,7 @@ export default function RateCalculatorModal({
         handleApply();
         return;
       }
+      if (e.key === 'Enter' && e.target.closest?.('[data-rate-calc-action]')) return;
       if (e.key === 'Enter' && keyRefs.current.includes(document.activeElement)) {
         return;
       }
@@ -196,7 +198,7 @@ export default function RateCalculatorModal({
       { label: '1', action: () => inputDigit('1'), className: numBtn },
       { label: '2', action: () => inputDigit('2'), className: numBtn },
       { label: '3', action: () => inputDigit('3'), className: numBtn },
-      { label: '=', action: equals, className: `${btn} bg-blue-700 !text-white hover:bg-blue-800 border border-blue-800 text-xl shadow-sm` },
+      { label: '=', action: equals, className: numBtn },
     ],
     [
       { label: '0', action: () => inputDigit('0'), className: `${numBtn} col-span-2`, span: 2 },
@@ -207,12 +209,23 @@ export default function RateCalculatorModal({
   const keypadKeys = keys.flat().filter((key) => !key.hidden);
 
   function moveKeyFocus(index, direction) {
+    if (direction === 'ArrowDown' && index >= keypadKeys.length - 4) {
+      actionRefs.current[0]?.focus();
+      return;
+    }
     const step = direction === 'ArrowLeft' ? -1
       : direction === 'ArrowRight' ? 1
         : direction === 'ArrowUp' ? -4 : 4;
     const nextIndex = (index + step + keypadKeys.length) % keypadKeys.length;
     keyRefs.current[nextIndex]?.focus();
   }
+
+  function moveActionFocus(index, direction) {
+    if (direction === 'ArrowRight' && index === 0) actionRefs.current[1]?.focus();
+    if (direction === 'ArrowLeft' && index === 1) actionRefs.current[0]?.focus();
+    if (direction === 'ArrowUp') keyRefs.current[keypadKeys.length - 1]?.focus();
+  }
+
 
   return (
     <div
@@ -259,6 +272,7 @@ export default function RateCalculatorModal({
             <button
               key={`${k.label}-${i}`}
               type="button"
+              data-rate-calc-action="use"
               ref={(element) => { keyRefs.current[i] = element; }}
               onClick={k.action}
               onKeyDown={(event) => {
@@ -280,18 +294,41 @@ export default function RateCalculatorModal({
           </span>
           <div className="flex gap-2 shrink-0">
             <button
+              ref={(element) => { actionRefs.current[0] = element; }}
               type="button"
+              data-rate-calc-action="cancel"
               onClick={handleApply}
               disabled={display === 'Error'}
               className="btn btn-primary min-w-[96px] py-2"
               title="Insert result as rate"
+              onKeyDown={(event) => {
+                if (event.key === 'ArrowRight' || event.key === 'ArrowUp') {
+                  event.preventDefault();
+                  moveActionFocus(0, event.key);
+                  return;
+                }
+                if (event.key !== 'Enter') return;
+                event.preventDefault();
+                handleApply();
+              }}
             >
               Use rate
             </button>
             <button
+              ref={(element) => { actionRefs.current[1] = element; }}
               type="button"
               onClick={onClose}
               className="btn min-w-[72px] py-2 bg-white border border-slate-200 text-slate-700 hover:bg-slate-100"
+              onKeyDown={(event) => {
+                if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+                  event.preventDefault();
+                  moveActionFocus(1, event.key);
+                  return;
+                }
+                if (event.key !== 'Enter') return;
+                event.preventDefault();
+                onClose?.();
+              }}
             >
               Cancel
             </button>

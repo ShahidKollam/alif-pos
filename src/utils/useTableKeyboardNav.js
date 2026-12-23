@@ -66,6 +66,10 @@ export function useTableKeyboardNav({
     if (e.defaultPrevented) return;
 
     const target = e.target;
+    // Sales History owns the toolbar route (Customer → Mode → Date → Search).
+    // Do not let the shared table handler jump directly to a row from those
+    // controls; other pages retain their existing behavior.
+    if (target?.closest?.('.sales-history-toolbar, .customer-ledger-toolbar')) return;
     const tag = target?.tagName;
     const isField = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable;
     const key = e.key;

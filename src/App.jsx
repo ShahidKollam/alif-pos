@@ -55,6 +55,36 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (!ready) return undefined;
+    const restorePageFocus = () => {
+      const main = document.querySelector('main');
+      if (!main) return;
+      const active = document.activeElement;
+      if (active && active !== document.body && active !== document.documentElement && main.contains(active)) return;
+
+      if (page === 'billing') {
+        const customer = main.querySelector('[data-billing-customer-search]');
+        if (customer && !customer.value.trim()) { customer.focus(); return; }
+        const nextProduct = main.querySelector('[data-billing-product-row]:not(:disabled)');
+        if (nextProduct) { nextProduct.focus(); return; }
+        customer?.focus();
+        return;
+      }
+
+      main.querySelector('input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), [tabindex="0"]')?.focus();
+    };
+    const timer = window.setTimeout(restorePageFocus, 0);
+    const onWindowFocus = () => window.setTimeout(restorePageFocus, 0);
+    window.addEventListener('focus', onWindowFocus);
+    document.addEventListener('visibilitychange', onWindowFocus);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('focus', onWindowFocus);
+      document.removeEventListener('visibilitychange', onWindowFocus);
+    };
+  }, [page, ready]);
+
+  useEffect(() => {
     const nonSelectableInputTypes = new Set([
       'button', 'checkbox', 'color', 'date', 'datetime-local', 'file',
       'hidden', 'image', 'radio', 'range', 'reset', 'submit', 'time', 'week',
@@ -164,7 +194,7 @@ export default function App() {
       if (e.key === 'F2') {
         if (page === 'billing') {
           e.preventDefault();
-          window.dispatchEvent(new CustomEvent('alif:focus-next-billing-summary-control'));
+          window.dispatchEvent(new CustomEvent('alif:focus-billing-paid-amount'));
         }
         return;
       }
@@ -186,6 +216,11 @@ export default function App() {
         setTimeout(() => window.dispatchEvent(new CustomEvent('alif:open-add-product')), 50);
         return;
       }
+      if (e.altKey && e.key.toLowerCase() === 'm') {
+        e.preventDefault();
+        setPage('products');
+        return;
+      }
       if (e.altKey && (e.key === '1' || e.code === 'Digit1' || e.code === 'Numpad1')) {
         e.preventDefault();
         setPage('billing');
@@ -204,10 +239,14 @@ export default function App() {
         setTimeout(() => window.dispatchEvent(new CustomEvent('alif:open-return')), 50);
         return;
       }
+      if ((e.ctrlKey || e.metaKey) && e.code === 'Space') {
+        e.preventDefault();
+        window.dispatchEvent(new CustomEvent('alif:toggle-sidebar'));
+        return;
+      }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'l') {
         e.preventDefault();
-        setPage('customers');
-        setTimeout(() => window.dispatchEvent(new CustomEvent('alif:focus-customer-search')), 100);
+        setPage('ledger');
         return;
       }
       if (e.key === 'F4') {
@@ -220,7 +259,13 @@ export default function App() {
         }
         return;
       }
-      if (e.key === 'F8') { e.preventDefault(); setPage('billing'); window.dispatchEvent(new CustomEvent('alif:new-bill')); return; }
+      if (e.altKey && e.key === 'F8') {
+        e.preventDefault();
+        if (page === 'billing') window.dispatchEvent(new CustomEvent('alif:new-bill'));
+        else setPage('billing');
+        return;
+      }
+      if (!e.altKey && e.key === 'F8') { e.preventDefault(); setPage('billing'); window.dispatchEvent(new CustomEvent('alif:new-bill')); return; }
       if (e.key === 'F9') {
         e.preventDefault();
         if (page === 'billing') {

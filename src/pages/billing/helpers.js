@@ -35,7 +35,9 @@ export function emptyRow() {
   };
 }
 
-function emptyBillRows(count = 1) {
+const DEFAULT_EMPTY_BILL_ROWS = 15;
+
+function emptyBillRows(count = DEFAULT_EMPTY_BILL_ROWS) {
   return Array.from({ length: count }, () => emptyRow());
 }
 
@@ -54,14 +56,24 @@ export function tabLabel(t) {
 }
 
 export function migrateItems(items) {
-  if (!Array.isArray(items) || !items.length) return [emptyRow()];
+  if (!Array.isArray(items) || !items.length) return emptyBillRows();
   const migrated = items.map((it) => ({
     rowKey: it.rowKey || `r${rowSeq++}`, productId: it.productId ?? null, productName: it.productName || '', category: (it.category && String(it.category).trim()) || null, unit: it.unit || null,
     stock: it.stock ?? null, wholesalePrice: it.wholesalePrice ?? 0, retailPrice: it.retailPrice ?? 0, mrp: it.mrp ?? 0,
     quantity: it.quantity === 0 || it.quantity ? it.quantity : '', rateOverride: it.rateOverride != null && it.rateOverride !== '' ? it.rateOverride : '', verified: !!it.verified, hasPersonalPrice: !!it.hasPersonalPrice
   }));
   const products = migrated.filter((item) => item.productId);
-  return [...products, emptyRow()];
+  return [...products, ...emptyBillRows()];
+}
+
+function migrateReturnItems(items) {
+  if (!Array.isArray(items)) return [{ ...emptyRow(), quantity: 0 }];
+  const products = items.filter((item) => item?.productId).map((item) => ({
+    rowKey: item.rowKey || `r${rowSeq++}`, productId: item.productId, productName: item.productName || '', category: (item.category && String(item.category).trim()) || null, unit: item.unit || null,
+    stock: item.stock ?? null, wholesalePrice: item.wholesalePrice ?? 0, retailPrice: item.retailPrice ?? 0, mrp: item.mrp ?? 0,
+    quantity: item.quantity === 0 || item.quantity ? item.quantity : 0, rateOverride: item.rateOverride != null && item.rateOverride !== '' ? item.rateOverride : '', verified: !!item.verified, hasPersonalPrice: !!item.hasPersonalPrice
+  }));
+  return [...products, { ...emptyRow(), quantity: 0 }];
 }
 
 export function initFromStorage() {
@@ -86,7 +98,7 @@ export function initFromStorage() {
         customerAdvance: t.customerAdvance || 0,
         billMode: t.billMode === 'retail' ? 'retail' : 'wholesale',
         items: migrateItems(t.items),
-        returnItems: migrateItems(t.returnItems),
+        returnItems: migrateReturnItems(t.returnItems),
         returnOpen: !!t.returnOpen,
         discount: t.discount || 0,
         discountType: t.discountType === 'percent' ? 'percent' : 'amount',
@@ -101,8 +113,6 @@ export function initFromStorage() {
       };
       if (!base.savedInvoiceId) base.invoiceNo = '';
       if (base.items.every((item) => !item.productId)) base.items = emptyBillRows();
-      const last = base.items[base.items.length - 1];
-      if (last?.productId) base.items = [...base.items, emptyRow()];
       return base;
     });
     walkInSeq = Math.max(walkInSeq, maxWalk + 1);

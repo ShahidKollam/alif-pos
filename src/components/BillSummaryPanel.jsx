@@ -35,21 +35,28 @@ export default function BillSummaryPanel({
   onWhatsApp,
   onPrint,
   onPreview,
+  previewButtonRef,
   onLockedEdit
 }) {
   const actionRefs = useRef([]);
   const summaryRef = useRef(null);
 
   useEffect(() => {
-    const focusNextControl = () => {
-      const controls = Array.from(summaryRef.current?.querySelectorAll('[data-billing-summary-focus]') || [])
+    const focusPaidAmount = () => {
+      const input = summaryRef.current?.querySelector('[data-billing-paid-amount], [data-billing-cash-amount]');
+      if (!input) return;
+      const controls = Array.from(summaryRef.current.querySelectorAll('[data-billing-summary-focus]'))
         .filter((control) => !control.disabled);
-      if (!controls.length) return;
-      const activeIndex = controls.indexOf(document.activeElement);
-      controls[Math.min(activeIndex + 1, controls.length - 1)]?.focus();
+      const paidIndex = controls.indexOf(input);
+      const currentIndex = controls.indexOf(document.activeElement);
+      const next = currentIndex >= paidIndex
+        ? controls[Math.min(currentIndex + 1, controls.length - 1)]
+        : input;
+      next?.focus();
+      if (next === input) input.select();
     };
-    window.addEventListener('alif:focus-next-billing-summary-control', focusNextControl);
-    return () => window.removeEventListener('alif:focus-next-billing-summary-control', focusNextControl);
+    window.addEventListener('alif:focus-billing-paid-amount', focusPaidAmount);
+    return () => window.removeEventListener('alif:focus-billing-paid-amount', focusPaidAmount);
   }, []);
 
   if (!tab) return null;
@@ -226,7 +233,7 @@ export default function BillSummaryPanel({
           ) : null}
           {returnAmount > 0 && <div className="t-row bg-rose-50"><span className="t-label text-rose-800">Return Amount</span><span className="t-value text-rose-800">− {formatINR(returnAmount)}</span></div>}
           <div className="t-row"><span className="t-label">Bill Amount</span><span className="t-value">{formatINR(billAmount)}</span></div>
-          <div className="t-row">
+          <div className="t-row old-balance">
             <span className="t-label">Old Balance</span>
             <span className="t-value">{tab.customerId ? formatINR(oldBalance) : '—'}</span>
           </div>
@@ -256,28 +263,29 @@ export default function BillSummaryPanel({
               ))}
             </div>
           </div>
+          {customerAdvance > 0 ? (
+            <div className="t-row">
+              <label className="flex items-center gap-2 text-xs text-black font-medium flex-1">
+                <input
+                  type="checkbox"
+                  data-billing-summary-focus
+                  checked={!!tab.applyAdvance}
+                  onChange={(e) => { if (tab.savedInvoiceId) { onLockedEdit?.('Apply Advance', e.currentTarget); return; } onUpdateTab({ applyAdvance: e.target.checked, amountEdited: false }); }}
+                />
+                Apply advance {formatINR(customerAdvance)}{tab.applyAdvance && appliedAdvance > 0 ? ' · Applied ✓' : ''}
+              </label>
+              {tab.applyAdvance && appliedAdvance > 0 ? <span className="t-value text-emerald-700 font-semibold">− {formatINR(appliedAdvance)}</span> : null}
+            </div>
+          ) : null}
           {payMethod !== 'both' ? (
             <>
-            {customerAdvance > 0 ? (
-              <div className="t-row">
-                <label className="flex items-center gap-2 text-xs text-black font-medium flex-1">
-                  <input
-                    type="checkbox"
-                    data-billing-summary-focus
-                    checked={!!tab.applyAdvance}
-                    onChange={(e) => { if (tab.savedInvoiceId) { onLockedEdit?.('Apply Advance', e.currentTarget); return; } onUpdateTab({ applyAdvance: e.target.checked, amountEdited: false }); }}
-                  />
-                  Apply advance {formatINR(customerAdvance)}{tab.applyAdvance && appliedAdvance > 0 ? ' · Applied ✓' : ''}
-                </label>
-                {tab.applyAdvance && appliedAdvance > 0 ? <span className="t-value text-emerald-700 font-semibold">− {formatINR(appliedAdvance)}</span> : null}
-              </div>
-            ) : null}
             <div className="t-row">
               <span className="t-label">Paid Amount</span>
               <input
                 type="number"
                 min="0"
                 data-billing-summary-focus
+                data-billing-paid-amount
                 value={tab.amountReceived}
                 onFocus={(e) => e.target.select()}
                 onChange={(e) => onUpdateTab({ amountReceived: e.target.value, amountEdited: true })}
@@ -294,6 +302,7 @@ export default function BillSummaryPanel({
                     type="number"
                     min="0"
                     data-billing-summary-focus
+                    data-billing-cash-amount
                     value={tab.cashAmount ?? ''}
                     onFocus={(e) => e.target.select()}
                     onKeyDown={onSplitPaymentKey}
@@ -325,22 +334,6 @@ export default function BillSummaryPanel({
                   />
                 </label>
               </div>
-              {customerAdvance > 0 ? (
-                <div className="t-row">
-                  <label className="flex items-center gap-2 text-xs text-black font-medium flex-1">
-                    <input
-                      type="checkbox"
-                    data-billing-summary-focus
-                      checked={!!tab.applyAdvance}
-                      onChange={(e) => { if (tab.savedInvoiceId) { onLockedEdit?.('Apply Advance', e.currentTarget); return; } onUpdateTab({ applyAdvance: e.target.checked, amountEdited: false }); }}
-                    />
-                    Apply advance {formatINR(customerAdvance)}{tab.applyAdvance && appliedAdvance > 0 ? ' · Applied ✓' : ''}
-                  </label>
-                  {tab.applyAdvance && appliedAdvance > 0 ? (
-                    <span className="t-value text-emerald-700 font-semibold">− {formatINR(appliedAdvance)}</span>
-                  ) : null}
-                </div>
-              ) : null}
               <div className="t-row">
                 <span className="t-label">Paid Amount</span>
                 <span className="t-value font-bold">{formatINR(received)}</span>
@@ -385,7 +378,7 @@ export default function BillSummaryPanel({
           <Save size={14} /> {tab.savedInvoiceId ? 'Update Bill' : 'Save Bill'}
         </button>
         <button
-          ref={(el) => { actionRefs.current[1] = el; }}
+          ref={(el) => { actionRefs.current[1] = el; if (previewButtonRef) previewButtonRef.current = el; }}
           type="button"
           data-billing-summary-focus
           className="btn btn-ghost btn-billing-action w-full"

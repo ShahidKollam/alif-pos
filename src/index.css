@@ -159,6 +159,45 @@ table :is(th, td) :is(input, select, textarea, span, div, p, label) { color: #00
   white-space: nowrap;
   min-width: 80px;
 }
+.sales-history { color: #000; font-weight: 700; }
+.sales-history .text-slate-400,
+.sales-history .text-slate-500,
+.sales-history .text-slate-600 { color: #000 !important; }
+.sales-today-total { font-size: 13px; font-weight: 800; white-space: nowrap; }
+.sales-history .page-toolbar,
+.sales-history .pos-table,
+.sales-history .field,
+.sales-history button,
+.sales-history select { font-size: 14px; font-weight: 800; color: #000; }
+.sales-history input,
+.sales-history input::placeholder,
+.sales-history select,
+.sales-history button,
+.sales-history .pos-table th,
+.sales-history .pos-table td { color: #000 !important; }
+.sales-history .date-preset-btn,
+.sales-history [data-sales-mode] { font-weight: 800; color: #000 !important; }
+.sales-history .pos-table th { font-size: 15px; font-weight: 800; color: #000 !important; }
+.sales-history .pos-table td { font-size: 15px; font-weight: 600; color: #000 !important; }
+.sales-history input:focus,
+.sales-history select:focus,
+.sales-history button:focus-visible { outline: 2px solid #000; outline-offset: 1px; box-shadow: 0 0 0 3px rgba(0,0,0,.18); }
+.sales-history .pos-table button:focus-visible { outline: none; box-shadow: none; }
+.sales-history .pos-table button.ring-2:focus-visible { outline: 2px solid #2563eb; outline-offset: 1px; }
+.sales-history .table-row-selected td { background: #e5e5e5 !important; color: #000 !important; }
+.customer-ledger { color: #000; font-weight: 700; }
+.customer-ledger input,
+.customer-ledger input::placeholder,
+.customer-ledger button,
+.customer-ledger .pos-table th,
+.customer-ledger .pos-table td { color: #000 !important; }
+.customer-ledger .pos-table th { font-size: 15px; font-weight: 800; }
+.customer-ledger .pos-table td { font-size: 15px; font-weight: 600; }
+.customer-ledger .text-slate-400,
+.customer-ledger .text-slate-500,
+.customer-ledger .text-slate-600 { color: #000 !important; }
+.customer-ledger button:focus-visible,
+.customer-ledger .date-preset-btn:focus-visible { outline: 2px solid #000; outline-offset: 1px; box-shadow: 0 0 0 3px rgba(0,0,0,.18); }
 .page-toolbar .search-field {
   position: relative;
   flex: 1 1 200px;
@@ -395,6 +434,9 @@ input[type=number] { -moz-appearance: textfield; }
 .billing-summary-panel .totals-card .t-row input:focus {
   color: #fff !important;
   caret-color: #fff;
+}
+.billing-summary-panel .totals-card .old-balance :is(.t-label, .t-value) {
+  font-weight: 900;
 }
 .billing-summary-panel .totals-card .t-grand .t-value {
   color: #000;

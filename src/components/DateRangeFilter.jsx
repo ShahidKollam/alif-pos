@@ -48,6 +48,16 @@ export default function DateRangeFilter({ preset = 'month', from = '', to = '', 
               key={p.id}
               type="button"
               onClick={() => applyPreset(p.id)}
+              onKeyDown={(e) => {
+                if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+                const buttons = Array.from(e.currentTarget.parentElement?.querySelectorAll('.date-preset-btn') || []);
+                const index = buttons.indexOf(e.currentTarget);
+                const next = buttons[index + (e.key === 'ArrowRight' ? 1 : -1)];
+                if (next) {
+                  e.preventDefault();
+                  next.focus();
+                }
+              }}
               className={`date-preset-btn px-2 py-1 rounded-md text-[11px] font-semibold transition-colors whitespace-nowrap ${
                 active
                   ? 'date-preset-active shadow-sm'

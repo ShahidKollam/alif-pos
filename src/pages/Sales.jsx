@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef } from 'react';
 import { Eye, Search, ChevronLeft, ChevronRight } from 'lucide-react';
 import DateRangeFilter from '../components/DateRangeFilter';
 import { api } from '../utils/api';
@@ -12,6 +12,7 @@ const PAGE_SIZE = 50;
 export default function Sales({ showToast }) {
   const [rows, setRows] = useState([]);
   const [total, setTotal] = useState(0);
+  const [todayTotal, setTodayTotal] = useState(0);
   const [customerSearch, setCustomerSearch] = useState('');
   const [debouncedCustomerSearch, setDebouncedCustomerSearch] = useState('');
   const [customerId, setCustomerId] = useState(null);
@@ -21,8 +22,9 @@ export default function Sales({ showToast }) {
   const customerListRef = useRef(null);
   const customerSearchRef = useRef(null);
   const tableBodyRef = useRef(null);
+  const focusRowRef = useRef(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const id = requestAnimationFrame(() => {
       customerSearchRef.current?.focus?.();
       customerSearchRef.current?.select?.();
@@ -40,7 +42,102 @@ export default function Sales({ showToast }) {
   const [toDate, setToDate] = useState(initialRange.to);
   const searchDebounceRef = useRef(null);
   const custDebounceRef = useRef(null);
+  const editingRef = useRef(null);
 
+  function salesNavigationKeyDown(event) {
+    if (event.defaultPrevented) return;
+    const target = event.target;
+    const root = event.currentTarget;
+    // Keep the Sales toolbar sequence explicit; geometric fallback must not
+    // send Customer directly to the table.
+    if (event.key === 'ArrowDown' && target.matches?.('[data-sales-customer-search]') && (!showCustomers || customerId || customerMatches.length === 0)) {
+      event.preventDefault();
+      event.stopPropagation();
+      root.querySelector('[data-sales-mode]')?.focus();
+      return;
+    }
+    if (event.key === 'ArrowDown' && target.matches?.('[data-sales-mode]')) {
+      event.preventDefault();
+      event.stopPropagation();
+      root.querySelector('.date-preset-btn')?.focus();
+      return;
+    }
+    if (event.key === 'ArrowDown' && target.matches?.('.date-preset-btn')) {
+      event.preventDefault();
+      event.stopPropagation();
+      focusRowRef.current?.(0);
+      root.querySelector('[data-row-index="0"] button')?.focus();
+      return;
+    }
+    if (event.key === 'ArrowUp' && target.closest?.('[data-row-index="0"]')) {
+      event.preventDefault();
+      event.stopPropagation();
+      root.querySelector('[data-sales-product-search]')?.focus();
+      return;
+    }
+    const isEditable = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement;
+    if (target.matches?.('.date-preset-btn')) {
+      if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        root.querySelector('[data-sales-product-search]')?.focus();
+        return;
+      }
+      if (event.key === 'ArrowUp') {
+        event.preventDefault();
+        root.querySelector('[data-sales-mode]')?.focus();
+        return;
+      }
+    }
+    if (isEditable && editingRef.current === target) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        editingRef.current = null;
+        target.blur();
+      } else if (event.key === 'Enter' && !(target instanceof HTMLSelectElement)) {
+        event.preventDefault();
+        editingRef.current = null;
+        const controls = Array.from(root.querySelectorAll('input, select, textarea, button')).filter((el) => el.offsetParent !== null && !el.disabled);
+        const next = controls[controls.indexOf(target) + 1];
+        (next || target).focus();
+      }
+      return;
+    }
+    if (isEditable && event.key === 'Enter') {
+      event.preventDefault();
+      editingRef.current = target;
+      target.focus();
+      if (target.select) target.select();
+      return;
+    }
+    if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+    const controls = Array.from(root.querySelectorAll('input, select, textarea, button')).filter((el) => el.offsetParent !== null && !el.disabled);
+    const current = controls.indexOf(target);
+    if (current < 0) return;
+    const rect = target.getBoundingClientRect();
+    const horizontal = event.key === 'ArrowLeft' || event.key === 'ArrowRight';
+    const direction = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : -1;
+    const candidates = controls.filter((el, index) => {
+      if (index === current) return false;
+      const r = el.getBoundingClientRect();
+      if (horizontal) return direction > 0 ? r.left >= rect.right - 2 : r.right <= rect.left + 2;
+      return direction > 0 ? r.top >= rect.bottom - 2 : r.bottom <= rect.top + 2;
+    });
+    if (!candidates.length) return;
+    const next = candidates.sort((a, b) => {
+      const ar = a.getBoundingClientRect();
+      const br = b.getBoundingClientRect();
+      const aPrimary = horizontal ? Math.abs((direction > 0 ? ar.left - rect.right : rect.left - ar.right)) : Math.abs((direction > 0 ? ar.top - rect.bottom : rect.top - ar.bottom));
+      const bPrimary = horizontal ? Math.abs((direction > 0 ? br.left - rect.right : rect.left - br.right)) : Math.abs((direction > 0 ? br.top - rect.bottom : rect.top - br.bottom));
+      const aCross = horizontal ? Math.abs(ar.top - rect.top) : Math.abs(ar.left - rect.left);
+      const bCross = horizontal ? Math.abs(br.top - rect.top) : Math.abs(br.left - rect.left);
+      return (aPrimary + aCross * 0.35) - (bPrimary + bCross * 0.35);
+    })[0];
+    event.preventDefault();
+    next.focus();
+  }
+
+  // Register before the shared table navigator so toolbar arrows cannot jump
+  // directly into the table. This routing is intentionally scoped to Sales.
   useEffect(() => {
     if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
     searchDebounceRef.current = setTimeout(() => {
@@ -90,6 +187,14 @@ export default function Sales({ showToast }) {
   }, [debouncedCustomerSearch, customerId, debouncedSearch, mode, fromDate, toDate, page, showToast]);
 
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    const today = rangePreset('today');
+    api.invoices.list({ fromDate: dayStart(today.from), toDate: dayEnd(today.to), limit: 10000, offset: 0 })
+      .then((result) => {
+        const list = Array.isArray(result) ? result : (result?.items || []);
+        setTodayTotal(list.reduce((sum, invoice) => sum + (Number(invoice.total) || 0), 0));
+      }).catch(() => setTodayTotal(0));
+  }, []);
 
   useEffect(() => { api.customers.list({ activeOnly: true }).then((r) => setCustomers(Array.isArray(r) ? r : (r?.items || []))).catch(() => {}); }, []);
   const customerMatches = useMemo(() => {
@@ -147,12 +252,39 @@ export default function Sales({ showToast }) {
     );
   }
 
+  useLayoutEffect(() => {
+    const routeToolbarArrows = (event) => {
+      if (event.defaultPrevented || !event.target.closest?.('.sales-history')) return;
+      const root = event.target.closest('.sales-history');
+      const target = event.target;
+      let next = null;
+      if (target.matches?.('[data-sales-customer-search]') && event.key === 'ArrowDown' && editingRef.current !== target) next = root.querySelector('[data-sales-mode]');
+      if (target.matches?.('[data-sales-mode]')) {
+        if (event.key === 'ArrowDown') next = root.querySelector('.date-preset-btn');
+        if (event.key === 'ArrowUp') next = root.querySelector('[data-sales-customer-search]');
+      }
+      if (target.matches?.('.date-preset-btn')) {
+        if (event.key === 'ArrowDown') {
+          focusRowRef.current?.(0);
+          next = root.querySelector('[data-row-index="0"] button');
+        }
+        if (event.key === 'ArrowUp') next = root.querySelector('[data-sales-mode]');
+      }
+      if (!next) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      next.focus();
+    };
+    window.addEventListener('keydown', routeToolbarArrows, true);
+    return () => window.removeEventListener('keydown', routeToolbarArrows, true);
+  }, [showCustomers, customerMatches.length, customerId]);
+
   const activateRow = useCallback((rowIdx) => {
     const r = rows[rowIdx];
     if (r) open(r.id);
   }, [rows]);
 
-  const { rowIndex, actionIndex, rowClassName, actionClassName } = useTableKeyboardNav({
+  const { rowIndex, actionIndex, rowClassName, actionClassName, focusRow } = useTableKeyboardNav({
     rowCount: rows.length,
     actionCount: 1,
     enabled: !detail,
@@ -160,30 +292,56 @@ export default function Sales({ showToast }) {
     searchRef: customerSearchRef,
     tableBodyRef
   });
+  focusRowRef.current = focusRow;
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const from = total === 0 ? 0 : page * PAGE_SIZE + 1;
   const to = Math.min(total, (page + 1) * PAGE_SIZE);
 
   return (
-    <div className="flex flex-col h-full">
-      <div className="page-toolbar flex-wrap gap-2">
+    <div className="sales-history flex flex-col h-full" onKeyDownCapture={salesNavigationKeyDown}>
+      <div className="sales-history-toolbar page-toolbar flex-wrap gap-2">
         <h1>Sales History</h1>
         <div className="relative">
           <input
             ref={customerSearchRef}
+            data-sales-customer-search
             className="field w-48"
             placeholder="Customer name or mobile…"
             value={customerSearch}
             onChange={(e) => {
-              setCustomerSearch(e.target.value);
+              const value = e.target.value;
+              const exact = customers.filter((c) => (c.name || '').trim().toLowerCase() === value.trim().toLowerCase());
+              setCustomerSearch(value);
+              if (value.trim() && exact.length === 1) {
+                setCustomerId(exact[0].id);
+                setCustomerSearch(exact[0].name);
+                setShowCustomers(false);
+                return;
+              }
               setCustomerId(null);
               setShowCustomers(true);
               setCustomerHighlight(0);
             }}
-            onFocus={() => setShowCustomers(true)}
+            // Focusing is navigation-only; Enter activates the search.
+            onFocus={() => {}}
             onBlur={() => setTimeout(() => setShowCustomers(false), 150)}
             onKeyDown={(e) => {
+              const editing = editingRef.current === e.currentTarget;
+              if (e.key === 'ArrowDown' && !editing) {
+                e.preventDefault();
+                e.stopPropagation();
+                e.currentTarget.closest('.sales-history')?.querySelector('[data-sales-mode]')?.focus();
+                return;
+              }
+              if (!editing) return;
+              if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && (!showCustomers || customerMatches.length === 0)) {
+                e.preventDefault();
+                (e.key === 'ArrowDown'
+                  ? e.currentTarget.closest('.sales-history')?.querySelector('[data-sales-mode]')
+                  : e.currentTarget.closest('.sales-history')?.querySelector('[data-sales-product-search]'))?.focus();
+                return;
+              }
               if (!showCustomers || customerMatches.length === 0) return;
               if (e.key === 'ArrowDown') {
                 e.preventDefault();
@@ -225,15 +383,19 @@ export default function Sales({ showToast }) {
           )}
         </div>
         <div className="relative">
-          <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+          <Search size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
           <input
-            className="field pl-8 w-44"
+            data-sales-product-search
+            className="field pr-8 w-44"
             placeholder="Invoice or product…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
-        <select className="field w-32" value={mode} onChange={(e) => setMode(e.target.value)}>
+        <select data-sales-mode className="field w-32" value={mode} onChange={(e) => setMode(e.target.value)} onKeyDown={(e) => {
+          if (e.key === 'ArrowDown') { e.preventDefault(); e.currentTarget.closest('.sales-history')?.querySelector('.date-preset-btn')?.focus(); }
+          if (e.key === 'ArrowUp') { e.preventDefault(); e.currentTarget.closest('.sales-history')?.querySelector('[data-billing-customer-search], input[placeholder="Customer name or mobile…"]')?.focus(); }
+        }}>
           <option value="">All modes</option>
           <option value="wholesale">Wholesale</option>
           <option value="retail">Retail</option>
@@ -285,6 +447,8 @@ export default function Sales({ showToast }) {
           </table>
         </div>
       </div>
+
+      <div className="sales-today-total px-4 py-2 border-t border-slate-200 bg-white">Today’s total sales: {formatINR(todayTotal)}</div>
 
       {!loading && total > 0 && (
         <div className="flex items-center justify-between px-4 py-2 border-t border-slate-100 bg-white text-sm text-slate-600">

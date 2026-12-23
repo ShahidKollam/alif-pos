@@ -1,30 +1,33 @@
 import { useEffect, useRef } from 'react';
-import { CheckCircle2, FilePlus, Printer } from 'lucide-react';
+import { CheckCircle2, MessageCircle, Printer, X } from 'lucide-react';
 
-export default function PostSavePrintDialog({ open, invoiceNumber, updated, busy, onPrint, onSkip }) {
+export default function PostSavePrintDialog({ open, invoiceNumber, updated, busy, onPrint, onWhatsApp, onSkip }) {
   const printRef = useRef(null);
+  const whatsappRef = useRef(null);
   const skipRef = useRef(null);
 
   useEffect(() => {
     if (!open) return undefined;
     const focusTimer = setTimeout(() => printRef.current?.focus(), 0);
+    return () => clearTimeout(focusTimer);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return undefined;
     const onKeyDown = (event) => {
       if (event.key === 'Escape') {
         event.preventDefault();
         if (!busy) onSkip();
-      } else if (event.key === 'ArrowLeft') {
+      } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
         event.preventDefault();
-        printRef.current?.focus();
-      } else if (event.key === 'ArrowRight') {
-        event.preventDefault();
-        skipRef.current?.focus();
+        const actions = [printRef.current, whatsappRef.current, skipRef.current];
+        const index = actions.indexOf(document.activeElement);
+        const next = Math.min(actions.length - 1, Math.max(0, index + (event.key === 'ArrowRight' ? 1 : -1)));
+        actions[next]?.focus();
       }
     };
     window.addEventListener('keydown', onKeyDown, true);
-    return () => {
-      clearTimeout(focusTimer);
-      window.removeEventListener('keydown', onKeyDown, true);
-    };
+    return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [open, busy, onSkip]);
 
   if (!open) return null;
@@ -40,14 +43,15 @@ export default function PostSavePrintDialog({ open, invoiceNumber, updated, busy
           </div>
         </div>
         <div className="px-5 py-5">
-          <p className="text-sm font-medium text-slate-800">Would you like to print this bill now?</p>
-          <p className="mt-1.5 text-xs leading-5 text-slate-500">After your choice, this bill will close and a fresh bill will open.</p>
+          <p className="text-sm font-medium text-slate-800">Print or share this bill now?</p>
+          <p className="mt-1.5 text-xs leading-5 text-slate-500">WhatsApp keeps this bill open. Print or Close opens a fresh bill.</p>
         </div>
         <div className="flex gap-2 border-t border-slate-100 bg-slate-50 px-5 py-3">
           <button ref={printRef} type="button" className="btn btn-primary flex-1" disabled={busy} onClick={onPrint}><Printer size={15} /> {busy ? 'Printing…' : 'Print now'}</button>
-          <button ref={skipRef} type="button" className="btn btn-ghost flex-1" disabled={busy} onClick={onSkip}><FilePlus size={15} /> No, new bill</button>
+          <button ref={whatsappRef} type="button" className="btn btn-ghost flex-1" disabled={busy} onClick={async () => { try { await onWhatsApp(); } finally { requestAnimationFrame(() => whatsappRef.current?.focus()); } }}><MessageCircle size={15} /> WhatsApp</button>
+          <button ref={skipRef} type="button" className="btn btn-ghost flex-1" disabled={busy} onClick={onSkip}><X size={15} /> Close</button>
         </div>
-        <p className="bg-slate-50 px-5 pb-3 text-center text-[11px] text-slate-500">Enter: print · Esc: new bill</p>
+        <p className="bg-slate-50 px-5 pb-3 text-center text-[11px] text-slate-500">Enter: choose action · Esc: new bill</p>
       </section>
     </div>
   );

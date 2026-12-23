@@ -15,6 +15,7 @@ This document is the durable implementation contract for Alif POS. Every coding 
 - Round-off rule: below 50 paise rounds down; 50 paise or above rounds up; exact rupees have zero round-off.
 - Return amounts/credits must not alter the round-off calculation.
 - Applied customer advance is separate from round-off and must not be added to round-off.
+- When Apply advance is selected, auto-filled Paid Amount shows the remaining amount due after advance, including `0` when advance covers it; Cash and UPI split fields must stay consistent with that amount.
 - Saved invoices must retain their original customer, billing mode, and applied-advance state.
 - Customer and Wholesale/Retail header fields are read-only after save; they remain keyboard-navigable. Attempted edits show the blocked-edit dialog.
 - Apply Advance remains editable before save. After save it is protected, remains focusable, and displays `Applied ✓` when applied.
@@ -48,11 +49,17 @@ This document is the durable implementation contract for Alif POS. Every coding 
 - Do not create a second divergent receipt layout.
 - Keep the professional thermal layout: dense but readable item rows, no broken MRP/item text, clipped long item names, dark high-contrast text, and consistent No/MRP/Item spacing.
 - Receipt summary order is Subtotal, discount/round-off, amount in words, Return Amount when applicable, Bill Amount, Old Balance, Return Credit when applicable, Total Amount, Paid Amount, Balance Amount, Advance Paid when applicable, notes, and THANK YOU footer.
+- Below the item table, receipt summary labels and values align in centered columns at a consistent text size; Old Balance is as prominent as Bill Amount.
 - Customer-facing label is `Advance Paid`, not `Extra as Advance`.
 - Preserve the shared receipt template for Preview and Copy; do not replace structured output with unstructured text.
 
 ## UI and styling rules
 
+- Billing item tables start with 15 empty product rows; keep empty rows out of invoice calculations and persistence.
+- Return item tables start with one empty row and append one more only after a product is selected; do not pad return tables to the Billing row count.
+- All 15 default empty Billing product rows remain reachable through the existing Up/Down row navigation; an empty suggestion list must not trap those keys.
+- In Billing, auto-select an exact customer-name match only when it is unique; keep duplicate-name matches available in the dropdown for manual selection.
+- In the Billing summary, show Apply advance directly above payment fields when a customer advance is available.
 - Use strong, professional black text and clear borders. Avoid unexplained gray/light text for important data.
 - Modal buttons share one style: white background with black text by default; black background with white text on hover and focus.
 - Primary/action buttons come before Cancel/Close in modal DOM order so Enter reaches the useful action first.
@@ -62,6 +69,10 @@ This document is the durable implementation contract for Alif POS. Every coding 
 - Native dropdown inputs: Enter opens the picker, ArrowUp/ArrowDown select inside an open picker, and the next Enter advances to the next control. When closed, arrows navigate the surrounding form where applicable.
 - After a blocked-edit modal closes, restore focus to the next available control.
 - Keep tables consistent with the Billing table: bold, readable, high-contrast typography and clear borders.
+- Keep keyboard focus visible and usable after page changes, dialogs, external actions, and application focus changes. On Billing, restore to Customer when no customer is selected; otherwise restore to the next empty Product row. Preserve a valid focused dialog control while a dialog is open.
+- Development Vite and Electron must use `http://localhost:4500`; do not point Electron at another local app port.
+- Sales History standard: exact unique customer-name matches auto-select; duplicate names stay in the dropdown. Sales History controls and rows support ArrowUp/ArrowDown/Left/Right, Enter, and reverse navigation without changing global shortcuts. Keep Sales History text bold and high-contrast, and show today’s total sales.
+- Future pages should reuse the same keyboard-first pattern: exact unique matches auto-select, duplicates remain selectable, arrows move forward and backward through visible controls and rows, and focus remains visible after actions.
 
 ## Keyboard shortcuts — immutable contract
 
@@ -76,17 +87,19 @@ Do not remove or change these shortcuts without explicit user approval. If a new
 | F4 | Bill-number search; new tab only when current bill has items |
 | F7 | Billing preview |
 | F8 | New billing tab, focus Customer |
+| Alt+F8 | Return to Billing; from Billing, open a new bill tab |
 | F9 | Remove focused billing item |
 | F10 | Rate calculator from billing rate |
 | F11 | Fullscreen toggle |
 | Ctrl+S | Save/update bill |
 | Ctrl+P | Print saved bill |
-| Ctrl+L | Customers search |
+| Ctrl+L | Customer Ledger search |
 | Ctrl+T | New bill tab |
 | Ctrl+W | Close current bill tab |
 | Ctrl+Space | Sidebar toggle |
 | Alt+W | WhatsApp saved bill |
 | Alt+0 | Products and Add Product |
+| Alt+M | Open Products |
 | Alt+1 / Alt+Numpad1 | Open last saved bill; never insert a keypad character into Bill Number |
 | Alt+2 | Sales search |
 | Alt+R | Billing Return Items |
@@ -103,7 +116,7 @@ Do not remove or change these shortcuts without explicit user approval. If a new
 | Enter | Select dropdown item or move to next billing/return control |
 | Esc | Close dropdown/dialog; next Esc returns to the current bill page where applicable |
 | Alt+T | Focus the first item verification tick |
-| F2 | Start at Discount and advance through summary controls to Print |
+| F2 | Focus Paid Amount (Cash for Both), then advance through summary controls on repeated presses without wrapping |
 
 ## Navigation and modal rules
 

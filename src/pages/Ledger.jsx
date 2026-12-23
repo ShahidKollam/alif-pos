@@ -30,6 +30,8 @@ export default function Ledger({ showToast }) {
   const [toDate, setToDate] = useState(initialRange.to);
   const custInputRef = useRef(null);
   const tableBodyRef = useRef(null);
+  const editingRef = useRef(null);
+  const ledgerRootRef = useRef(null);
 
   useEffect(() => {
     const id = requestAnimationFrame(() => {
@@ -99,6 +101,7 @@ export default function Ledger({ showToast }) {
   }
 
   function selectCustomer(c) {
+    editingRef.current = null;
     if (!c) {
       setCustomerId('');
       setCustomerQuery('');
@@ -125,9 +128,35 @@ export default function Ledger({ showToast }) {
   const from = totalEntries === 0 ? 0 : page * PAGE_SIZE + 1;
   const to = Math.min(totalEntries, (page + 1) * PAGE_SIZE);
 
+  function ledgerKeyDown(event) {
+    if (event.defaultPrevented) return;
+    const target = event.target;
+    if (event.key === 'ArrowUp' && target.closest?.('[data-row-index="0"]')) {
+      event.preventDefault();
+      event.stopPropagation();
+      ledgerRootRef.current?.querySelector('[data-ledger-date] .date-preset-btn')?.focus();
+      return;
+    }
+    if (event.key === 'ArrowLeft' && target.matches?.('[data-ledger-date] .date-preset-btn:first-of-type')) {
+      event.preventDefault();
+      event.stopPropagation();
+      ledgerRootRef.current?.querySelector('input[placeholder="Search customer…"]')?.focus();
+      return;
+    }
+    if ((target instanceof HTMLInputElement || target instanceof HTMLSelectElement) && event.key === 'Enter' && editingRef.current !== target) {
+      event.preventDefault();
+      editingRef.current = target;
+      target.select?.();
+    } else if (editingRef.current === target && event.key === 'Escape') {
+      event.preventDefault();
+      editingRef.current = null;
+      target.blur();
+    }
+  }
+
   return (
-    <div className="flex flex-col h-full">
-      <div className="page-toolbar">
+    <div ref={ledgerRootRef} className="customer-ledger flex flex-col h-full" onKeyDownCapture={ledgerKeyDown}>
+        <div className="customer-ledger-toolbar page-toolbar">
         <h1>Customer Ledger</h1>
         <div className="relative w-64">
           <input
@@ -144,12 +173,16 @@ export default function Ledger({ showToast }) {
               setShowCustList(true);
               setCustHighlight(0);
             }}
-            onFocus={() => {
-              setShowCustList(true);
-              setCustHighlight(0);
-            }}
+            onFocus={() => {}}
             onBlur={() => setTimeout(() => setShowCustList(false), 160)}
             onKeyDown={(e) => {
+              if (editingRef.current !== e.currentTarget) {
+                if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
+                  e.preventDefault();
+                  e.currentTarget.closest('.customer-ledger')?.querySelector('[data-ledger-date] .date-preset-btn')?.focus();
+                }
+                return;
+              }
               if (!showCustList && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
                 setShowCustList(true);
                 e.preventDefault();
@@ -166,8 +199,11 @@ export default function Ledger({ showToast }) {
               } else if (e.key === 'Enter') {
                 e.preventDefault();
                 const c = matches[custHighlight] || matches[0];
+                editingRef.current = null;
                 if (c) selectCustomer(c);
+                else setShowCustList(false);
               } else if (e.key === 'Escape') {
+                editingRef.current = null;
                 setShowCustList(false);
               }
             }}
@@ -211,7 +247,7 @@ export default function Ledger({ showToast }) {
       </div>
       {customerId && (
         <div className="px-4 py-2 border-b border-slate-200 bg-white shrink-0 flex flex-wrap items-center gap-2">
-          <DateRangeFilter preset={datePreset} from={fromDate} to={toDate} onChange={onDateChange} />
+          <div data-ledger-date><DateRangeFilter preset={datePreset} from={fromDate} to={toDate} onChange={onDateChange} /></div>
           <span className="text-[11px] text-slate-400 ml-auto">
             {loading ? 'Loading…' : `${filteredEntries.length} entr${filteredEntries.length === 1 ? 'y' : 'ies'} on this page`}
           </span>
